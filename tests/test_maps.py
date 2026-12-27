@@ -2,7 +2,7 @@ import json
 
 import numpy as np
 
-from trafficflow.maps import NO_DATA, keep_left, ramp_colors, ward_polygons
+from trafficflow.maps import NO_DATA, join_roads, keep_left, ramp_colors, ward_polygons
 
 
 def test_ramp_runs_light_to_dark_and_marks_missing():
@@ -30,3 +30,11 @@ def test_ward_polygons_follow_ward_order(tmp_path):
         (0, 1),
         (1, 2),
     ]
+
+
+def test_joined_roads_keep_every_road_once_and_in_driving_order():
+    # 2 -> 0 -> 1, then 1 splits into 3 and 4. Roads 5 and 6 form a closed loop.
+    links = np.array([[2, 0], [0, 1], [1, 3], [1, 4], [5, 6], [6, 5]])
+    groups = [g.tolist() for g in join_roads(links, 7)]
+    assert [2, 0, 1] in groups and [3] in groups and [4] in groups and [5, 6] in groups
+    assert sorted(sum(groups, [])) == list(range(7))

@@ -34,6 +34,31 @@ def keep_left(lines: np.ndarray, metres: float = 7.0) -> np.ndarray:
     return lines + np.concatenate([shift, shift], axis=1)
 
 
+def join_roads(links: np.ndarray, roads: int) -> list[np.ndarray]:
+    """Group road segments that follow each other with no turning in between, in driving order.
+
+    They carry the same traffic, so a map can draw each group as one line. This makes the Delhi
+    map several times smaller to download.
+    """
+    out, into = (np.bincount(links[:, side], minlength=roads) for side in (0, 1))
+    plain = links[(out[links[:, 0]] == 1) & (into[links[:, 1]] == 1)]
+    following = np.full(roads, -1)
+    following[plain[:, 0]] = plain[:, 1]
+    has_previous = np.zeros(roads, dtype=bool)
+    has_previous[plain[:, 1]] = True
+    seen, groups = np.zeros(roads, dtype=bool), []
+    # Start where nothing leads in. What is left after that are closed loops.
+    for start in [*np.flatnonzero(~has_previous), *range(roads)]:
+        group, road = [], start
+        while road >= 0 and not seen[road]:
+            seen[road] = True
+            group.append(road)
+            road = following[road]
+        if group:
+            groups.append(np.array(group))
+    return groups
+
+
 def ward_polygons(path: str | Path) -> list[dict]:
     """One entry per polygon: ward index (ordered like ``load_wards``) and its outline."""
     features = json.loads(Path(path).read_text(encoding="utf-8"))["features"]

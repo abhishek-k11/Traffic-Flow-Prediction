@@ -16,9 +16,9 @@ from trafficflow.bengaluru import (
     split_by_pair,
     usable_pairs,
 )
-from trafficflow.delhi import DELHI_START, HOLIDAYS, load_wide
+from trafficflow.delhi import DELHI_START, HOLIDAYS, links_from_lines, load_wide
 from trafficflow.download import download_bengaluru
-from trafficflow.maps import keep_left, ramp_colors, ward_polygons
+from trafficflow.maps import join_roads, keep_left, ramp_colors, ward_polygons
 from trafficflow.sparse_models import ConformalRange, WardGraphNetwork
 
 ROOT = Path(__file__).parent
@@ -34,7 +34,7 @@ AREAS = {
     "Whole area": (28.565, 77.21, 10.95, None),
     "Central": (28.614, 77.215, 13.2, 0.022),
     "South": (28.530, 77.215, 12.6, 0.030),
-    "East of the Yamuna": (28.618, 77.293, 13.0, 0.025),
+    "East": (28.618, 77.293, 13.0, 0.025),
 }
 
 
@@ -46,7 +46,13 @@ def delhi():
     counts = wide.data.counts
     days, hours, _ = forecast.shape
     actual = np.stack([counts[(first + d) * 24 : (first + d) * 24 + hours] for d in range(days)])
-    return wide.names, keep_left(wide.lines).round(5), forecast, actual, first
+    groups = join_roads(links_from_lines(wide.lines), len(wide.names))
+    lines = keep_left(wide.lines).round(5)
+    paths = [[*lines[g, :2].tolist(), lines[g[-1], 2:].tolist()] for g in groups]
+    order, sizes = np.concatenate(groups), np.array([len(g) for g in groups])
+    # Roads are put in the order of the groups, so each group is a slice.
+    names = wide.names[order[np.cumsum(sizes) - sizes]]
+    return names, paths, sizes, lines[order], forecast[..., order], actual[..., order], first
 
 
 @st.cache_resource(show_spinner="Loading Bengaluru wards (the first start downloads 30 MB)...")
@@ -64,6 +70,11 @@ def train(observed: float):
     return model, {tuple(p) for p in both_directions(pairs).tolist()}
 
 
+def on_phone() -> bool:
+    """The map cannot fit itself to the screen, so phones get a smaller one, zoomed out."""
+    return "Mobi" in (st.context.headers.get("User-Agent") or "")
+
+
 def legend(low: str, high: str):
     st.markdown(
         f"<div style='display:flex;gap:.6rem;align-items:center;font-size:.85rem'>{low}"
@@ -75,7 +86,7 @@ def legend(low: str, high: str):
 
 
 def delhi_page():
-    names, lines, forecast, actual, first = delhi()
+    names, paths, sizes, lines, forecast, actual, first = delhi()
     dates = [DELHI_START + timedelta(days=first + d) for d in range(len(forecast))]
 
     def day_label(d):
@@ -83,67 +94,78 @@ def delhi_page():
         return f"{dates[d]:%A} {dates[d].day} {dates[d]:%B}{holiday}"
 
     st.write(
-        f"Hourly GPS vehicle counts on {len(names):,} road segments in central, south and inner "
+        f"Hourly GPS vehicle counts on {len(lines):,} road segments in central, south and inner "
         "east Delhi, August 2024. Each forecast was made one hour earlier by the network trained "
         "on California and then on 10 days of Delhi."
     )
     area = st.segmented_control("Area", list(AREAS), default="Whole area") or "Whole area"
     latitude, longitude, zoom, reach = AREAS[area]
+    group = np.repeat(np.arange(len(sizes)), sizes)
+    average = lambda v: np.bincount(group, v) / sizes  # noqa: E731
+    shown = np.ones(len(sizes), dtype=bool)
     if reach:
-        middle_lon, middle_lat = lines[:, [0, 2]].mean(1), lines[:, [1, 3]].mean(1)
-        near = (abs(middle_lat - latitude) < reach) & (abs(middle_lon - longitude) < reach * 1.6)
-        names, lines, forecast, actual = (
-            names[near], lines[near], forecast[..., near], actual[..., near]
-        )  # fmt: skip
+        middle_lon, middle_lat = (
+            average(lines[:, [0, 2]].mean(1)),
+            average(lines[:, [1, 3]].mean(1)),
+        )
+        shown = (abs(middle_lat - latitude) < reach) & (abs(middle_lon - longitude) < reach * 1.6)
     left, middle, right = st.columns(3)
     day = left.selectbox("Day", range(len(dates)), format_func=day_label)
     hour = middle.slider("Hour", 0, forecast.shape[1] - 1, 18, format="%d:00")
     show = right.selectbox("Colour roads by", ["Forecast", "Actual", "Forecast error"])
 
+    inside = shown[group]
     f, a = forecast[day, hour], actual[day, hour]
     error = np.abs(f - a)
+    f_sum, a_sum = f[inside].sum(), a[inside].sum()
     one, two, three = st.columns(3)
-    one.metric("Forecast, all roads added", f"{f.sum():,.0f}")
-    two.metric("Actual, all roads added", f"{a.sum():,.0f}")
-    three.metric("Road-level error, share of traffic", f"{error.sum() / a.sum():.0%}")
+    one.metric("Forecast", f"{f_sum / 1e3:,.0f}K", help="Vehicle counts, all roads added")
+    two.metric("Actual", f"{a_sum / 1e3:,.0f}K", help="Vehicle counts, all roads added")
+    three.metric(
+        "Error", f"{error[inside].sum() / a_sum:.0%}", help="Road by road, as a share of traffic"
+    )
 
-    values = {"Forecast": f, "Actual": a, "Forecast error": error}[show]
-    top = float(np.quantile(error if show == "Forecast error" else actual, 0.98))
+    values = average({"Forecast": f, "Actual": a, "Forecast error": error}[show])[shown]
+    top = float(np.quantile((error if show == "Forecast error" else actual)[..., inside], 0.98))
     thin = 2 if reach else 0.8  # thousands of roads need thinner lines
     roads = pd.DataFrame(
         {
-            "name": names,
-            "start": lines[:, :2].tolist(),
-            "end": lines[:, 2:].tolist(),
+            "name": names[shown],
+            "path": [path for path, keep in zip(paths, shown) if keep],
             "color": ramp_colors(values, 0, top),
             "width": (thin + 3 * thin * np.sqrt(np.clip(values / top, 0, 1))).round(1),
-            "forecast": f.astype(int),
-            "actual": a.astype(int),
+            "forecast": average(f)[shown].round().astype(int),
+            "actual": average(a)[shown].round().astype(int),
         }
     )
     layer = pdk.Layer(
-        "LineLayer",
+        "PathLayer",
         roads,
-        get_source_position="start",
-        get_target_position="end",
+        get_path="path",
         get_color="color",
         get_width="width",
+        width_units="'pixels'",
+        cap_rounded=True,
+        joint_rounded=True,
         pickable=True,
         auto_highlight=True,
     )
     st.pydeck_chart(
         pdk.Deck(
             [layer],
-            initial_view_state=pdk.ViewState(latitude=latitude, longitude=longitude, zoom=zoom),
+            initial_view_state=pdk.ViewState(
+                latitude=latitude, longitude=longitude, zoom=zoom - (1.15 if on_phone() else 0)
+            ),
             map_style="light",
             tooltip={"text": "{name}\nForecast: {forecast}\nActual: {actual}"},
         ),
-        height=560,
+        height=360 if on_phone() else 560,
     )
     legend("0", f"{top:,.0f} or more vehicles an hour")
 
     st.subheader("The whole day")
-    totals = pd.DataFrame({"Forecast": forecast[day].sum(1), "Actual": actual[day].sum(1)})
+    day_totals = {"Forecast": forecast[day], "Actual": actual[day]}
+    totals = pd.DataFrame({k: v[:, inside].sum(1) for k, v in day_totals.items()})
     st.line_chart(
         totals, x_label="Hour of day", y_label="All roads added", color=["#257de0", "#8a8a8a"]
     )
@@ -163,7 +185,7 @@ def bengaluru_page():
     end = two.selectbox("To", ids, index=wards.names.index("Devasandra"), format_func=name)
     hour = three.slider("Leaving at", 0, 23, 18, format="%d:00")
     percent = four.select_slider(
-        "Ward pairs the model learns from",
+        "Pairs measured",
         [1, 2, 5, 10, 20, 40, 80],
         value=10,
         format_func=lambda p: f"{p}%",
@@ -205,11 +227,13 @@ def bengaluru_page():
     st.pydeck_chart(
         pdk.Deck(
             [layer],
-            initial_view_state=pdk.ViewState(latitude=12.975, longitude=77.595, zoom=10),
+            initial_view_state=pdk.ViewState(
+                latitude=12.975, longitude=77.595, zoom=9.2 if on_phone() else 10
+            ),
             map_style="light",
             tooltip={"text": "{name}\nEstimate: {estimate}\nMeasured: {measured}"},
         ),
-        height=520,
+        height=360 if on_phone() else 520,
     )
     legend("0", f"{top:.0f} minutes or more from {wards.names[start]} (orange)")
 
@@ -252,10 +276,30 @@ def findings_page():
 """
     )
     figures = ROOT / "results" / "figures"
-    left, right = st.columns(2)
-    left.image(str(figures / "delhi_history.png"))
-    right.image(str(figures / "bengaluru_scarcity.png"))
+    names = ("delhi_few_roads", "delhi_history", "bengaluru_scarcity", "bengaluru_staleness")
+    for row in (names[:2], names[2:]):
+        for column, name in zip(st.columns(2), row):
+            column.image(str(figures / f"{name}.png"))
     st.markdown(f"Methods, limitations and code: [GitHub]({REPO}). By **Abhishek Kumar**.")
+
+
+def small_screens():
+    """Less empty space on top, and numbers that stay side by side on phones."""
+    st.html(
+        """
+        <style>
+        [data-testid="stMainBlockContainer"] {padding-top: 3.5rem}
+        [data-testid="stMainBlockContainer"] h1 {font-size: clamp(1.7rem, 5vw, 2.6rem)}
+        @media (max-width: 640px) {
+            [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]
+                [data-testid="stMetric"]) {flex-wrap: nowrap; gap: .5rem}
+            [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]
+                [data-testid="stMetric"]) > [data-testid="stColumn"] {min-width: 0}
+            [data-testid="stMetricValue"] {font-size: 1.35rem}
+        }
+        </style>
+        """
+    )
 
 
 def watermark():
@@ -281,14 +325,13 @@ def watermark():
     )
 
 
+small_screens()
 watermark()
 st.title("Traffic prediction for Indian cities")
 pages = {
-    "Delhi traffic": delhi_page,
-    "Bengaluru travel times": bengaluru_page,
+    "Delhi": delhi_page,
+    "Bengaluru": bengaluru_page,
     "Findings": findings_page,
 }
-choice = st.segmented_control(
-    "Page", list(pages), default="Delhi traffic", label_visibility="collapsed"
-)
-pages[choice or "Delhi traffic"]()
+choice = st.segmented_control("Page", list(pages), default="Delhi", label_visibility="collapsed")
+pages[choice or "Delhi"]()
