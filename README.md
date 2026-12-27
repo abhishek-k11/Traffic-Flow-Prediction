@@ -1,0 +1,301 @@
+# Traffic prediction for Indian cities with scarce data
+
+[![tests](https://github.com/abhishek-k11/Traffic-Flow-Prediction/actions/workflows/tests.yml/badge.svg)](https://github.com/abhishek-k11/Traffic-Flow-Prediction/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)
+
+**Abhishek Kumar** · [Portfolio](https://asterwoin.com/) · [LinkedIn](https://www.linkedin.com/in/abhishek-k11)
+
+Most traffic forecasting research relies on dense road sensors in places like California. Indian cities rarely have open data like that. This project uses real data from Delhi and Bengaluru to ask how far you can get with much less.
+
+| Question | City | Answer |
+|---|---|---|
+| What forecasts best with a few days of data? | Delhi | A ready-made model, Chronos-3, used as downloaded. Averaged over history lengths, it beats the models built here on all 10 test days. |
+| Can a model trained in California forecast Indian traffic? | Delhi | It works without any Delhi training, but no clear win over simple methods was proven. |
+| Do road connections improve the forecast? | Delhi | No. The graph version is slightly worse. |
+| How many ward pairs must be measured? | Bengaluru | With 10%, the rest are estimated with a 2.5 minute average error. |
+| What about wards with no data? | Bengaluru | A simple nearest-trips method beats the neural networks. |
+| How fast does data go stale? | Bengaluru | Year-old data plus a 1% refresh is about as good as re-measuring 20–40%. |
+| Which pairs should be measured first? | Bengaluru | Spread them out. Surveying from a few sites gives clearly worse estimates. |
+| Can the error range be trusted? | Bengaluru | Yes for similar trips. No for wards with no data. |
+
+## Interactive demo
+
+![Maps of forecast traffic in Delhi and travel times in Bengaluru](results/figures/demo_maps.png)
+
+*Left: forecast vehicles per hour in central Delhi. Right: travel time at 6 pm from one Bengaluru ward (orange). Darker is more traffic, or longer.* Start it with `streamlit run app.py`.
+
+## Delhi: forecasting traffic flow from a few days of data
+
+Hourly GPS probe counts on 988 road segments in central Delhi, August 2024. Each of the last 10 days is forecast in turn, 1 to 3 hours ahead, by models that saw only the days just before it.
+
+![Error against days of Delhi data](results/figures/delhi_history.png)
+
+Total error as a share of total traffic (WAPE, lower is better):
+
+| Model | 2 days | 3 days | 5 days | 7 days | 10 days |
+|---|---|---|---|---|---|
+| Last hour | 31.8% | 31.8% | 31.8% | 31.8% | 31.8% |
+| Same hour yesterday | 24.3% | 24.3% | 24.3% | 24.3% | 24.3% |
+| Average by hour, weekday or weekend | 23.9% | 23.6% | 22.1% | 20.0% | 19.7% |
+| Gradient boosting, Delhi only | 23.6% | 22.2% | 20.2% | 20.5% | 17.7% |
+| Network, Delhi only | 27.3% | 23.3% | 20.7% | 21.1% | 18.2% |
+| Network, California only | 20.8% | 20.8% | 20.8% | 20.7% | 20.7% |
+| Network, California then Delhi | 23.1% | 21.8% | 20.3% | 20.4% | 17.6% |
+| **Chronos-3 tiny, ready-made** | **17.6%** | **17.5%** | **17.0%** | **15.6%** | **15.1%** |
+
+- **The ready-made model wins at every history length.** Chronos-3 is a general forecasting model from Amazon, used here as downloaded. With 2 days of data it is about as accurate as the best model built here is with 10.
+- **The California network also works in Delhi without any Delhi training**, but its lead over simple methods is not proven, and a second California network with a different training setup scored 23.1% instead of 20.8% at 2 days.
+- **With 10 days of data, local training clearly wins** over using the California network as it is (2.9 points better than it on average with boosting, on all 10 days).
+- **Pre-training gives a small, steady gain for the same network.** At 10 days it lowers the error by 0.6 points, on all 10 test days. Plain gradient boosting does equally well without it.
+
+#### Which differences are statistically real?
+
+Each day's error is averaged over the history lengths, and methods are compared on the same 10 test days with an exact Wilcoxon signed-rank test, Holm-corrected for the 8 comparisons.
+
+| Comparison | Difference in error (95% interval) | Days won | Corrected p |
+|---|---|---|---|
+| Chronos-3 vs gradient boosting | −4.4 points (−6.0 to −2.9) | 10 of 10 | **0.016** |
+| Chronos-3 vs California only | −4.2 points (−5.4 to −2.9) | 10 of 10 | **0.016** |
+| Chronos-3 vs California then Delhi | −4.1 points (−5.8 to −2.5) | 10 of 10 | **0.016** |
+| California then Delhi vs Delhi only | −1.7 points (−3.8 to −0.5) | 10 of 10 | **0.016** |
+| With vs without road connections | +0.5 points (+0.3 to +0.8) | 1 of 10 | **0.039** |
+| California then Delhi vs gradient boosting | −0.3 points (−0.7 to +0.1) | 6 of 10 | 1.0 |
+| California only vs gradient boosting | −0.2 points (−1.8 to +1.3) | 5 of 10 | 1.0 |
+| California only vs average by hour | −1.3 points (−3.7 to +1.0) | 7 of 10 | 1.0 |
+
+This overall test was added after the first analysis, which tested every history length separately. With 38 comparisons and 10 days, that version could not call any result significant, however consistent. Both are in [results/delhi_significance.json](results/delhi_significance.json). Test days share training days, so the true uncertainty is somewhat larger than shown.
+
+#### Road connections do not help
+
+The same network was trained with and without messages between connected roads:
+
+| Network, California then Delhi | 2 days | 5 days | 10 days |
+|---|---|---|---|
+| With road connections | 23.4% | 19.9% | 17.8% |
+| Without | **22.6%** | **19.3%** | **17.6%** |
+
+A likely reason is that neighbours carry little new information at hourly resolution. Where one segment leads straight into the next, their counts typically differ by only 1.4%. That close match is also good evidence that the data and the road links are genuine. It means the 988 segments behave more like about 390 separate streams of traffic.
+
+#### Festivals change traffic, but are not like weekends
+
+Traffic ran at about 83% of its usual level on Independence Day and 89% on Janmashtami. Telling gradient boosting to treat them as weekend days did not help: the average error went from 17.7% to 18.0% with 10 days of history, and from 19.9% to 23.0% on Janmashtami itself. The test period has only one festival, so this is an observation, not a general result.
+
+#### Rain did not improve the forecast
+
+| Gradient boosting, inputs | 5 days of history | 10 days |
+|---|---|---|
+| Traffic only | **20.2%** | **17.7%** |
+| Plus festivals | 20.4% | 18.0% |
+| Plus rain | 20.6% | 18.6% |
+| Plus both | 20.5% | 18.9% |
+
+The models were given the recorded rain for the hours being forecast, so this is already a best case. Counts in heavy rain were about 4% above usual, but that rests on only 12 daytime hours. It rained on every one of the 20 days, so there is little dry weather to compare with, and the rain figures are an estimate for a wide area, not a gauge on these roads. A longer period could give a different answer.
+
+![Actual and forecast total traffic over ten days](results/figures/delhi_forecast.png)
+
+*All roads added together, using 10 days of history. Totals are easier to predict than single roads: the error here is 7%.*
+
+## Bengaluru: estimating travel times from sparse measurements
+
+Travel times between 198 wards for every hour of the day, from Uber Movement.
+
+![Map of evening congestion by ward, and travel time by hour](results/figures/bengaluru_congestion.png)
+
+*October to December 2018. At 6 pm the median trip takes 2.2 times as long as at 2–4 am. The eastern and south-eastern wards are hit hardest.*
+
+#### With 10% of ward pairs measured, the rest can be estimated to within 2.5 minutes on average
+
+![Error against share of ward pairs observed](results/figures/bengaluru_scarcity.png)
+
+Mean absolute error in minutes on ward pairs hidden from the model (mean ± standard deviation over 5 random splits):
+
+| Model | 1% observed | 5% | 10% | 20% | 80% |
+|---|---|---|---|---|---|
+| Distance only | 5.00 ± 0.12 | 4.94 ± 0.06 | 4.93 ± 0.06 | 4.92 ± 0.07 | 4.92 ± 0.06 |
+| Nearest trips | 3.95 ± 0.12 | 3.18 ± 0.05 | 2.87 ± 0.05 | 2.56 ± 0.05 | 1.96 ± 0.02 |
+| Gradient boosting | **3.94 ± 0.05** | 3.11 ± 0.07 | 2.86 ± 0.05 | 2.65 ± 0.04 | 2.46 ± 0.03 |
+| Ward network, no graph | 4.26 ± 0.11 | 3.17 ± 0.06 | 2.63 ± 0.04 | 2.16 ± 0.01 | 1.72 ± 0.03 |
+| Ward graph network | 4.22 ± 0.21 | **3.04 ± 0.07** | **2.47 ± 0.04** | **2.10 ± 0.01** | **1.69 ± 0.02** |
+
+- Neural networks are worth using from about 5–10% coverage. Below that, simple methods are better.
+- Sharing information between bordering wards helps most around 10% coverage (6% lower error) and little once data is plentiful.
+
+#### For wards with no data, a simple method wins
+
+20% of wards were hidden completely. Error in minutes:
+
+| Model | One end in a hidden ward | Both ends hidden |
+|---|---|---|
+| Distance only | 4.88 ± 0.10 | 4.71 ± 0.22 |
+| **Nearest trips** | **2.43 ± 0.09** | **3.14 ± 0.19** |
+| Gradient boosting | 2.96 ± 0.01 | 3.40 ± 0.08 |
+| Ward network, no graph | 2.81 ± 0.12 | 3.47 ± 0.22 |
+| Ward graph network | 2.61 ± 0.14 | 3.26 ± 0.26 |
+
+The graph improves the neural network here, but averaging the five trips with the closest endpoints is still better. A more complex model is not automatically the right choice for areas without data.
+
+#### Year-old data stays useful if you refresh 1% of it
+
+![Error of old data by quarter](results/figures/bengaluru_staleness.png)
+
+Using a Q4 2017 reading unchanged for Q4 2018 gives an error of 2.83 minutes. Rescaling it by the hourly change seen on just 1% of ward pairs cuts that to 1.76. On the same test trips, a model trained only on fresh data gets 1.96 with 20% coverage and 1.68 with 40%.
+
+So for a city with an old survey, re-measuring a small sample can be worth about as much as measuring 20–40% of ward pairs again.
+
+#### Spread measurements out
+
+Error in minutes on hidden ward pairs, by how the measured pairs were chosen (ward graph network, 5 runs):
+
+| Survey design | 1% measured | 2% | 5% | 10% |
+|---|---|---|---|---|
+| Random pairs | 3.99 ± 0.10 | 3.74 ± 0.17 | 3.04 ± 0.03 | 2.54 ± 0.05 |
+| Evenly spread over the map | 4.02 ± 0.24 | 3.78 ± 0.10 | 3.11 ± 0.07 | 2.49 ± 0.03 |
+| All trips touching a few wards | 4.51 ± 0.08 | 3.97 ± 0.13 | 3.31 ± 0.10 | 2.77 ± 0.05 |
+
+Measuring only at a few sites is worse at every budget. Careful even spreading is no better than random for the network; it helps the nearest-trips method slightly (2–3%).
+
+#### Error ranges work, except where there is no data
+
+Each estimate can come with a 90% range from split conformal prediction.
+
+| Test | True value inside the range | Average width |
+|---|---|---|
+| Hidden pairs, 5% observed | 90.5% | 18.1 min |
+| Hidden pairs, 20% observed | 90.1% | 12.2 min |
+| Hidden pairs, 80% observed | 89.8% | 8.8 min |
+| **Wards with no data** | **76.7%** | 8.9 min |
+
+For wards without data, a range that claims 90% is right only 77% of the time. The method assumes new trips resemble measured ones, and there they do not.
+
+## Check on a standard benchmark: PEMS08
+
+170 California freeway sensors. The model reads the last hour and predicts vehicle counts for the next hour, on the last 20% of the timeline.
+
+| Model | MAE | RMSE | MAPE | MAE at 60 min |
+|---|---|---|---|---|
+| Last value | 25.23 | 38.67 | 15.6% | 34.61 |
+| Historical average | 23.25 | 40.59 | 14.5% | 23.22 |
+| Linear regression | 22.38 | 34.23 | 15.0% | 30.37 |
+| GRU | 21.86 | 34.02 | 13.7% | 29.25 |
+| Network, no graph | 14.64 | 23.95 | 9.5% | 16.26 |
+| **STGraphNet** | **14.54** | **23.64** | **9.4%** | **16.04** |
+
+Knowing which sensor it is and what time it is explains nearly all of the gain. The road graph adds under 1% here, from a single training run each, so that difference may be noise.
+
+![Forecast and actual flow for one sensor](results/figures/pems08_forecast.png)
+
+*The sensor shown has the median error over these two days, so it is neither a best nor a worst case.*
+
+## Run it
+
+```bash
+git clone https://github.com/abhishek-k11/Traffic-Flow-Prediction.git
+cd Traffic-Flow-Prediction
+pip install -e ".[app,dev]"
+
+python scripts/download_data.py      # all three datasets, checksums verified
+streamlit run app.py                 # interactive maps of Delhi and Bengaluru
+```
+
+Reproduce every number and figure (CPU is enough):
+
+```bash
+python scripts/delhi_experiments.py
+python scripts/delhi_graph.py                    # road connections, about 30 minutes
+pip install -e ".[foundation]" && python scripts/delhi_chronos.py     # about 2 hours on a laptop CPU
+python scripts/delhi_events.py                   # festivals and rain
+python scripts/delhi_significance.py
+python scripts/bengaluru_experiments.py
+python scripts/train.py --model stgraphnet       # PEMS08 models
+python scripts/train.py --model stnet_nograph
+python scripts/train.py --model gru --epochs 12
+python scripts/evaluate.py
+python scripts/make_figures.py
+```
+
+`make` has shortcuts for these: `make data`, `make experiments`, `make train`, `make figures`, `make test`, `make lint`. To check code style before each commit, run `pip install pre-commit && pre-commit install`.
+
+Trained PEMS08 models are in `checkpoints/`, so `evaluate.py` also works without training.
+
+## How it works
+
+**Road network (Delhi).** A small network that corrects a "same hour yesterday" forecast. It sees only a road's last 24 hours divided by that road's average, plus the hour and weekend flags. Because nothing in it refers to a particular road, the same weights run in California and Delhi.
+
+**Ward graph network (Bengaluru).** A distance formula gives a first estimate for each hour, and the network learns a correction.
+
+```mermaid
+flowchart LR
+    A[Learned vector per ward] --> B[2 rounds of sharing<br>between bordering wards]
+    B --> C[Origin + destination vectors]
+    D[Trip geometry] --> E[MLP]
+    C --> E
+    E --> F[Correction for 24 hours]
+    G[Distance formula] --> H[Travel time]
+    F --> H
+```
+
+**STGraphNet (PEMS08).** Encodes each sensor's last hour with embeddings for sensor, time of day and weekday. Three blocks then mix information along the road network, in both directions, and along a learned graph. The embeddings follow STID and the learned graph follows Graph WaveNet.
+
+**Avoiding leakage**
+- A→B and B→A use almost the same roads, so both always fall on the same side of a split.
+- Test pairs are the same at every coverage level, and small training sets are subsets of larger ones.
+- Delhi models are fitted only on days before the day being forecast.
+- PEMS08 is split by time (60/20/20). Early stopping uses validation data only.
+
+## Project layout
+
+```
+src/trafficflow/
+  delhi.py           Delhi counts, road links, transferable networks, baselines
+  events.py          festivals and rain
+  download.py        dataset downloads with checksums
+  maps.py            shapes and colours for the demo
+  stats.py           paired significance tests
+  bengaluru.py       ward data, borders, leak-free splits, survey designs
+  sparse_models.py   distance, nearest trips, boosting, ward networks, ranges
+  data.py            PEMS08 loading and windowing
+  models.py          GRU and STGraphNet
+  baselines.py       last value, historical average, linear regression
+  training.py        training loop      metrics.py   MAE, RMSE, MAPE
+scripts/             download, experiments, training, evaluation, figures
+results/             saved metrics and figures
+tests/               unit tests, run on every push
+```
+
+## Limitations
+
+- **Delhi covers 20 days in one monsoon month and one central area.** Probe counts are a sample of vehicles, not all of them. The test days include one public holiday, Janmashtami.
+- **The Delhi file's origin is only partly documented.** Its daily, weekly and holiday patterns look genuine, but how the counts were collected is not described.
+- Transfer was tested from one source region only.
+- Chronos-3's training data is not fully known here, so it cannot be ruled out that it included similar traffic data. It also shares information between roads at each forecast time, which the other models do not.
+- Bengaluru values are **travel times, not vehicle counts**, averaged over a quarter for each hour of the day. They describe typical conditions, not a particular day, rain or an accident.
+- They come from Uber trips, and pairs with few trips were withheld for privacy. Test pairs are therefore ones people do travel by Uber. Errors on rarely travelled pairs may be higher.
+- Pairs are hidden at random. A real survey would probably leave whole areas uncovered, which is closer to the test on wards with no data.
+- Data ends in 2018, before later road and metro changes.
+
+## Roadmap
+
+Planned steps and their status are in [ROADMAP.md](ROADMAP.md).
+
+## Ideas for further work
+
+- Test transfer between Indian cities, and from source cities more like them than California
+- Repeat Delhi over several months, with rainfall and festivals as inputs
+- Error ranges that stay valid for wards without data
+
+## Data and references
+
+- **Uber Movement, Bengaluru**, (c) Uber Technologies. Uber released Movement data under a Creative Commons Attribution, Non-Commercial licence. Downloaded from [this mirror](https://github.com/syedmisbah/Uber-movement-bangalore-dataset).
+- **New Delhi Traffic Probe Count & Analytics Dataset (2024)** by Ryan Madhuwala. The central Delhi subset comes from [this repository](https://github.com/mehulCU/ml-pso-traffic-route-optimization), which states no licence. Ask the author before using the data commercially or sharing copies.
+- **Chronos-3**, forecasting model by Amazon, Apache 2.0 licence, from [amazon-science/chronos-forecasting](https://github.com/amazon-science/chronos-forecasting)
+- **Rain** in Delhi from the [Open-Meteo](https://open-meteo.com/) historical weather API
+- **PEMS08**, from Caltrans PeMS, downloaded from the [ASTGNN repository](https://github.com/guoshnBJTU/ASTGNN).
+- Guo et al., *Attention Based Spatial-Temporal Graph Convolutional Networks for Traffic Flow Forecasting*, AAAI 2019
+- Wu et al., *Graph WaveNet for Deep Spatial-Temporal Graph Modeling*, IJCAI 2019
+- Vovk et al., *Algorithmic Learning in a Random World*, Springer 2005 (conformal prediction)
+- Shao et al., *Spatial-Temporal Identity: A Simple yet Effective Baseline for Multivariate Time Series Forecasting*, CIKM 2022
+
+None of the datasets is stored in this repository. The code is under the MIT licence.
+
+To cite this work, use the "Cite this repository" button on GitHub or [CITATION.cff](CITATION.cff).

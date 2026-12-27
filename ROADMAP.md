@@ -1,0 +1,37 @@
+# Roadmap
+
+One step at a time. A step is done when its code is tested and its result is written down, even if the result is "it did not help".
+
+| Step | What | Tools | Status |
+|---|---|---|---|
+| 1 | Compare with a ready-made forecasting model | Chronos-3 | **Done** |
+| 2 | Use Delhi's road connections | PyTorch | **Done** |
+| 3 | Test which differences are statistically real | SciPy | **Done** |
+| 4 | Rain and festivals | Open-Meteo, `holidays` | **Done** |
+| 5 | Interactive map and public demo | pydeck, Streamlit Community Cloud | **In progress**: app done, publishing left |
+| 6 | Prediction API | FastAPI, Docker | Next |
+| 7 | Experiment tracking | MLflow | Planned |
+| 8 | Live-style data stream: replay Delhi hour by hour | Kafka | Planned |
+| 9 | Process the raw Bengaluru files in parallel | Spark | Planned |
+| 10 | Run the API with several copies | Kubernetes | Planned |
+
+Steps 8–10 are for learning and demonstration. The data fits on a laptop, so the project does not need them to work, and the basic install will never require them.
+
+## Results so far
+
+**Step 1, ready-made model: it wins.** Chronos-3 tiny has the lowest error at every history length, from 17.6% with 2 days of data to 15.1% with 10. It beats every model built here on all 10 test days when averaged over history lengths.
+
+**Step 2, road connections: did not help.** Error was 0.2 to 0.8 points higher with road links than without. Neighbouring segments carry almost the same counts, so they add little information.
+
+**Step 3, significance: made the claims more careful.** Chronos-3's lead is statistically significant, and so is the gain from California pre-training for the same network. The California model on its own has no proven advantage over simple methods.
+
+**Step 4, festivals: treating them as weekends did not help.** Traffic fell to about 83% of usual on Independence Day and 89% on Janmashtami, but marking them as weekend days raised the average error from 17.7% to 18.0% with 10 days of history.
+
+**Step 4, rain: did not help either.** Adding rainfall raised the error from 17.7% to 18.6% with 10 days of history, even with perfect knowledge of the coming rain. It rained on all 20 days, so this data can show little about dry against wet weather.
+
+**Step 5, interactive maps: built.** To publish the demo:
+
+1. Push the project to GitHub.
+2. Sign in at https://share.streamlit.io with GitHub and choose "Create app".
+3. Pick this repository, branch `main` and file `app.py`, then deploy. `requirements.txt` tells it what to install.
+4. Put the link at the top of the README.

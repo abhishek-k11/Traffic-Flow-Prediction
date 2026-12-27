@@ -1,0 +1,4 @@
+# For Streamlit Community Cloud. On your own computer use: pip install -e ".[app,dev]"
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+-e .[app]
