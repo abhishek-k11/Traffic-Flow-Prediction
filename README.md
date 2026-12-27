@@ -261,6 +261,22 @@ docker run --rm -p 8000:8000 traffic-api
 
 The Delhi endpoint uses the small network trained on California and then Delhi, not Chronos-3. Chronos-3 is more accurate (15.1% against 17.6% error with 10 days of history), but slower and a much larger download. Delhi forecasts are only meaningful for roads like those in the training area. Rebuild both models with `python scripts/train_serving.py`.
 
+## Running several copies with Kubernetes
+
+Turn on Kubernetes in Docker Desktop, then:
+
+```bash
+docker build -t traffic-api:local .
+kubectl apply -f k8s/api.yaml
+kubectl rollout status deployment/traffic-api
+python scripts/check_cluster.py --seconds 60     # counts which copy answers
+kubectl delete -f k8s/api.yaml                   # remove everything
+```
+
+Three copies of the API share the requests. A copy that stops answering is restarted, a deleted copy is replaced, and an update starts new copies before stopping old ones. Each runs without root rights and with a read-only file system.
+
+GitHub checks this on every push: it deletes one copy, then restarts all of them, while requests keep coming. At most 2 requests may fail. A demo of this size does not need Kubernetes, it is here to show how the API would be run at scale.
+
 ## Live-style streaming with Kafka
 
 ```bash
@@ -349,6 +365,7 @@ src/trafficflow/
   training.py        training loop      metrics.py   MAE, RMSE, MAPE
 app.py, api.py       interactive demo, prediction API
 compose.yaml         Kafka stream and Spark job
+k8s/                 Kubernetes set-up for the API
 scripts/             download, experiments, training, evaluation, figures
 results/             saved metrics and figures
 tests/               unit tests, run on every push

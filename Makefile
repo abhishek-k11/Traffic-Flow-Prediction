@@ -1,4 +1,4 @@
-.PHONY: install data test lint experiments train figures app serve docker track stream spark
+.PHONY: install data test lint experiments train figures app serve docker track stream spark k8s
 
 install:
 	pip install -e ".[app,dev]"
@@ -50,3 +50,8 @@ stream:
 spark:
 	python scripts/download_data.py --only bengaluru --raw
 	docker compose run --build --rm spark
+
+k8s:
+	docker build -t traffic-api:local .
+	kubectl apply -f k8s/api.yaml
+	kubectl rollout status deployment/traffic-api

@@ -6,7 +6,7 @@ ENV PYTHONUNBUFFERED=1
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
-RUN pip install --no-cache-dir ".[api,stream]" && useradd --system app
+RUN pip install --no-cache-dir ".[api,stream]" && useradd --system --uid 10001 app
 
 FROM base AS stream
 COPY scripts/stream.py ./scripts/

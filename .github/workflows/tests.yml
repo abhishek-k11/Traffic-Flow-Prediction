@@ -67,3 +67,26 @@ jobs:
           python -c "from pathlib import Path; from trafficflow.download import *; download_bengaluru(Path('data'), ['2018-4']); download_raw_bengaluru(Path('data'), ['2016-4', '2018-4'])"
       - run: docker compose run --build --rm spark --out results/ci_trend.json
       - run: python -c "import json; r = json.load(open('results/ci_trend.json')); assert r['compared'] == ['2016-4', '2018-4'] and r['raw_rows'] > 1_500_000, r['raw_rows']"
+
+  kubernetes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t traffic-api:local .
+      - run: kind create cluster --wait 120s
+      - run: kind load docker-image traffic-api:local
+      - run: kubectl apply -f k8s/api.yaml
+      - run: kubectl rollout status deployment/traffic-api --timeout=180s
+      - name: Delete a copy and restart all of them under steady traffic
+        run: |
+          node=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
+          port=$(kubectl get service traffic-api -o jsonpath='{.spec.ports[0].nodePort}')
+          python3 scripts/check_cluster.py --url "http://$node:$port" --seconds 100 --min-copies 5 --max-failures 2 &
+          check=$!
+          sleep 10
+          kubectl delete --wait=false "$(kubectl get pods -l app=traffic-api -o name | head -n 1)"
+          sleep 20
+          kubectl rollout restart deployment/traffic-api
+          wait $check
+      - if: always()
+        run: kubectl get pods -o wide; kubectl describe pods | tail -n 40

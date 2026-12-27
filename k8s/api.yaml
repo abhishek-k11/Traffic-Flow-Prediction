@@ -1,0 +1,82 @@
+# docker build -t traffic-api:local .
+# kubectl apply -f k8s/api.yaml
+# http://localhost:8000/docs
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traffic-api
+  labels: &labels
+    app: traffic-api
+spec:
+  replicas: 3
+  selector:
+    matchLabels: *labels
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0 # during an update, start the new copy before stopping an old one
+      maxSurge: 1
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: traffic-api:local
+          imagePullPolicy: IfNotPresent # use the image built on this computer
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: OMP_NUM_THREADS # one thread per copy, so copies do not compete
+              value: "1"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 600Mi
+            limits:
+              memory: 1Gi
+          startupProbe: # loading PyTorch and the models takes a few seconds
+            httpGet: {path: /health, port: http}
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe: # no traffic for a copy that cannot answer
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+          livenessProbe: # restart a copy that stays silent
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          lifecycle:
+            preStop: # keep answering while the cluster takes this copy off its list
+              exec:
+                command: ["sleep", "5"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: traffic-api
+spec:
+  type: LoadBalancer # Docker Desktop makes this available on localhost
+  selector:
+    app: traffic-api
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

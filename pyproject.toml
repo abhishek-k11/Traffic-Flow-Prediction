@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "trafficflow"
-version = "0.10.0"
+version = "1.0.0"
 description = "Traffic prediction for Indian cities with scarce data: Bengaluru travel times and Delhi traffic flow"
 readme = "README.md"
 requires-python = ">=3.12"

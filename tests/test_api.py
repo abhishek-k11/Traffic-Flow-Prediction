@@ -1,3 +1,4 @@
+import socket
 from pathlib import Path
 
 import numpy as np
@@ -44,6 +45,10 @@ def trip(client, **changes):
 def test_health_and_ward_list(client):
     assert client.get("/health").json() == {"status": "ok"}
     assert len(client.get("/bengaluru/wards").json()) == 198
+
+
+def test_answers_name_the_copy_that_served_them(client):
+    assert client.get("/health").headers["X-Served-By"] == socket.gethostname()
 
 
 def test_travel_time_has_a_sensible_range(client):

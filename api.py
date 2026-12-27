@@ -1,12 +1,13 @@
 """Prediction API: uvicorn api:app, then open http://localhost:8000/docs"""
 
+import socket
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Annotated
 
 import numpy as np
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from trafficflow.serving import forecast_road, load_flow_model, load_travel_time_model
@@ -25,13 +26,21 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="Traffic prediction for Indian cities",
-    version="0.10.0",
+    version="1.0.0",
     description=(
         "Research demo by Abhishek Kumar. Bengaluru travel times describe October to December "
         "2018. Delhi forecasts were trained on August 2024. Not for live navigation."
     ),
     lifespan=lifespan,
 )
+
+
+@app.middleware("http")
+async def name_the_server(request: Request, call_next):
+    """Says which copy answered, to see requests being shared between several."""
+    response = await call_next(request)
+    response.headers["X-Served-By"] = socket.gethostname()
+    return response
 
 
 class TravelTime(BaseModel):

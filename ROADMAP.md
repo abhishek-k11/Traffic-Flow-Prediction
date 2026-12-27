@@ -13,7 +13,7 @@ One step at a time. A step is done when its code is tested and its result is wri
 | 7 | Experiment tracking | MLflow | **Done** |
 | 8 | Live-style data stream: replay Delhi hour by hour | Kafka | **Done** |
 | 9 | Process the raw Bengaluru files in parallel | Spark | **Done** |
-| 10 | Run the API with several copies | Kubernetes | Next |
+| 10 | Run the API with several copies | Kubernetes | **Done** |
 
 Steps 8–10 are for learning and demonstration. The data fits on a laptop, so the project does not need them to work, and the basic install will never require them.
 
@@ -44,5 +44,7 @@ Checking the API's answers by hand exposed a flaw in the 90% ranges: they were f
 **Step 8, Kafka: built.** A replay of the last 10 Delhi days, forecast hour by hour, reaches exactly the offline accuracy (15.7% error one hour ahead). GitHub starts the whole system on every push and checks that two days of forecasts are scored.
 
 **Step 9, Spark: built, with a new finding.** All 9.8 million raw rows show no steady rise in Bengaluru travel times from 2016 to 2018. Late 2018 was about 8% faster than late 2016 for the same trips, at night as well as in the evening.
+
+**Step 10, Kubernetes: built.** Three copies of the API share requests. GitHub deletes one and restarts all of them under steady traffic, and checks that at most 2 requests fail.
 
 **Versions.** Everything runs on current releases: Python 3.15 (Spark on 3.14, the newest it supports), Kafka 4.4 and the latest libraries. GitHub tests both Python 3.12 and 3.15.
