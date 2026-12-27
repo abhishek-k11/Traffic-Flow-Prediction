@@ -10,8 +10,8 @@ One step at a time. A step is done when its code is tested and its result is wri
 | 4 | Rain and festivals | Open-Meteo, `holidays` | **Done** |
 | 5 | Interactive map and public demo | pydeck, Streamlit Community Cloud | **In progress**: app done, publishing left |
 | 6 | Prediction API | FastAPI, Docker | **Done** |
-| 7 | Experiment tracking | MLflow | Next |
-| 8 | Live-style data stream: replay Delhi hour by hour | Kafka | Planned |
+| 7 | Experiment tracking | MLflow | **Done** |
+| 8 | Live-style data stream: replay Delhi hour by hour | Kafka | Next |
 | 9 | Process the raw Bengaluru files in parallel | Spark | Planned |
 | 10 | Run the API with several copies | Kubernetes | Planned |
 
@@ -38,3 +38,5 @@ Steps 8–10 are for learning and demonstration. The data fits on a laptop, so t
 **Step 6, prediction API: built.** FastAPI serves both models from two small files, so the container needs no datasets. GitHub builds the Docker image on every push and asks it for a prediction.
 
 Checking the API's answers by hand exposed a flaw in the 90% ranges: they were far too narrow for short trips. That is fixed, and the ranges are now tested by distance.
+
+**Step 7, experiment tracking: built.** All 29 saved results load into MLflow for side-by-side comparison, and new training runs can be recorded with `--track`.

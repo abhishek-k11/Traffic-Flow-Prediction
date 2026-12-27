@@ -243,6 +243,16 @@ docker run --rm -p 8000:8000 traffic-api
 
 The Delhi endpoint uses the small network trained on California and then Delhi, not Chronos-3. Chronos-3 is more accurate (15.1% against 17.6% error with 10 days of history), but slower and a much larger download. Delhi forecasts are only meaningful for roads like those in the training area. Rebuild both models with `python scripts/train_serving.py`.
 
+## Experiment tracking
+
+```bash
+pip install -e ".[tracking]"
+python scripts/track_results.py                          # load all saved results
+mlflow ui --backend-store-uri sqlite:///mlflow.db        # then open http://localhost:5000
+```
+
+Every method becomes one MLflow run, grouped by city, with its error curve and source file. To record a new training run as well, add `--track`, for example `python scripts/train.py --model stgraphnet --seed 1 --track`. Everything is stored on your computer.
+
 ## How it works
 
 **Road network (Delhi).** A small network that corrects a "same hour yesterday" forecast. It sees only a road's last 24 hours divided by that road's average, plus the hour and weekend flags. Because nothing in it refers to a particular road, the same weights run in California and Delhi.
@@ -277,6 +287,7 @@ src/trafficflow/
   download.py        dataset downloads with checksums
   maps.py            shapes and colours for the demo
   serving.py         saved models for the API
+  tracking.py        optional MLflow records
   stats.py           paired significance tests
   bengaluru.py       ward data, borders, leak-free splits, survey designs
   sparse_models.py   distance, nearest trips, boosting, ward networks, ranges

@@ -11,3 +11,7 @@ venv/
 # downloaded by scripts/download_data.py
 data/*
 !data/.gitkeep
+# MLflow, kept on this computer
+mlflow.db*
+mlruns/
+mlartifacts/

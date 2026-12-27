@@ -1,4 +1,4 @@
-.PHONY: install data test lint experiments train figures app serve docker
+.PHONY: install data test lint experiments train figures app serve docker track
 
 install:
 	pip install -e ".[app,dev]"
@@ -38,3 +38,7 @@ serve:
 docker:
 	docker build -t traffic-api .
 	docker run --rm -p 8000:8000 traffic-api
+
+track:
+	python scripts/track_results.py
+	mlflow ui --backend-store-uri sqlite:///mlflow.db
