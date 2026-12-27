@@ -15,8 +15,8 @@ from trafficflow.bengaluru import (
     split_by_pair,
     usable_pairs,
 )
-from trafficflow.delhi import DELHI_START, HOLIDAYS, load_delhi, load_roads
-from trafficflow.download import download_bengaluru, download_delhi
+from trafficflow.delhi import DELHI_START, HOLIDAYS, load_wide
+from trafficflow.download import download_bengaluru
 from trafficflow.maps import keep_left, ramp_colors, ward_polygons
 from trafficflow.sparse_models import ConformalRange, WardGraphNetwork
 
@@ -28,16 +28,24 @@ REPO = "https://github.com/abhishek-k11/Traffic-Flow-Prediction"
 st.set_page_config(page_title="Traffic prediction for Indian cities", layout="wide")
 
 
-@st.cache_resource(show_spinner="Loading Delhi roads (the first start downloads 56 MB)...")
+# Map views: centre, zoom, and how far (in degrees) roads are included. None means all roads.
+AREAS = {
+    "Whole area": (28.565, 77.21, 10.95, None),
+    "Central": (28.614, 77.215, 13.2, 0.022),
+    "South": (28.530, 77.215, 12.6, 0.030),
+    "East of the Yamuna": (28.618, 77.293, 13.0, 0.025),
+}
+
+
+@st.cache_resource(show_spinner="Loading Delhi roads...")
 def delhi():
-    download_delhi(DATA)
-    names, lines = load_roads(DATA)
+    wide = load_wide(ROOT / "datasets" / "delhi_wide.npz")
     with np.load(ROOT / "results" / "delhi_map_forecast.npz") as archive:
         forecast, first = archive["forecast"].astype(float), int(archive["first_day"])
-    counts = load_delhi(DATA).counts
+    counts = wide.data.counts
     days, hours, _ = forecast.shape
     actual = np.stack([counts[(first + d) * 24 : (first + d) * 24 + hours] for d in range(days)])
-    return names, keep_left(lines), forecast, actual, first
+    return wide.names, keep_left(wide.lines).round(5), forecast, actual, first
 
 
 @st.cache_resource(show_spinner="Loading Bengaluru wards (the first start downloads 30 MB)...")
@@ -74,9 +82,18 @@ def delhi_page():
         return f"{dates[d]:%A} {dates[d].day} {dates[d]:%B}{holiday}"
 
     st.write(
-        "Hourly GPS vehicle counts on 988 road segments around Kartavya Path, August 2024. "
-        "Each forecast was made one hour earlier by Chronos-3, using the 10 days before."
+        f"Hourly GPS vehicle counts on {len(names):,} road segments in central, south and inner "
+        "east Delhi, August 2024. Each forecast was made one hour earlier by the network trained "
+        "on California and then on 10 days of Delhi."
     )
+    area = st.segmented_control("Area", list(AREAS), default="Whole area") or "Whole area"
+    latitude, longitude, zoom, reach = AREAS[area]
+    if reach:
+        middle_lon, middle_lat = lines[:, [0, 2]].mean(1), lines[:, [1, 3]].mean(1)
+        near = (abs(middle_lat - latitude) < reach) & (abs(middle_lon - longitude) < reach * 1.6)
+        names, lines, forecast, actual = (
+            names[near], lines[near], forecast[..., near], actual[..., near]
+        )  # fmt: skip
     left, middle, right = st.columns(3)
     day = left.selectbox("Day", range(len(dates)), format_func=day_label)
     hour = middle.slider("Hour", 0, forecast.shape[1] - 1, 18, format="%d:00")
@@ -91,13 +108,14 @@ def delhi_page():
 
     values = {"Forecast": f, "Actual": a, "Forecast error": error}[show]
     top = float(np.quantile(error if show == "Forecast error" else actual, 0.98))
+    thin = 2 if reach else 0.8  # thousands of roads need thinner lines
     roads = pd.DataFrame(
         {
             "name": names,
             "start": lines[:, :2].tolist(),
             "end": lines[:, 2:].tolist(),
             "color": ramp_colors(values, 0, top),
-            "width": 2 + 6 * np.sqrt(np.clip(values / top, 0, 1)),
+            "width": (thin + 3 * thin * np.sqrt(np.clip(values / top, 0, 1))).round(1),
             "forecast": f.astype(int),
             "actual": a.astype(int),
         }
@@ -112,15 +130,14 @@ def delhi_page():
         pickable=True,
         auto_highlight=True,
     )
-    middle_lon, middle_lat = lines[:, [0, 2]].mean(), lines[:, [1, 3]].mean()
     st.pydeck_chart(
         pdk.Deck(
             [layer],
-            initial_view_state=pdk.ViewState(latitude=middle_lat, longitude=middle_lon, zoom=13.7),
+            initial_view_state=pdk.ViewState(latitude=latitude, longitude=longitude, zoom=zoom),
             map_style="light",
             tooltip={"text": "{name}\nForecast: {forecast}\nActual: {actual}"},
         ),
-        height=520,
+        height=560,
     )
     legend("0", f"{top:,.0f} or more vehicles an hour")
 
@@ -224,6 +241,8 @@ def findings_page():
         """
 - **A free, ready-made model forecasts Delhi best.** With 2 days of data, Chronos-3 does about as
   well as the custom models do with 10.
+- **A few roads are enough for training, if they are spread out.** 100 roads across Delhi work
+  better than 988 roads from one area.
 - **Measuring 10% of Bengaluru's ward pairs is enough** to estimate the rest to within 2.5 minutes
   on average.
 - **Old data keeps its value.** Year-old travel times plus a 1% refresh are about as good as

@@ -187,7 +187,7 @@ def bengaluru_trend(results):
     save(fig, "bengaluru_trend.png")
 
 
-def delhi_history(results):
+def delhi_history(history, title, name):
     series = [
         ("boosting", "Gradient boosting, Delhi only", MAGENTA, "D"),
         ("hourly_profile", "Average by hour", YELLOW, "^"),
@@ -196,23 +196,52 @@ def delhi_history(results):
         ("california_then_delhi", "Network, California then Delhi", BLUE, "o"),
     ]
     fig, ax = plt.subplots(figsize=(8, 4.6))
-    x = [int(k) for k in results["history"]]
+    x = [int(k) for k in history]
     for key, label, color, marker in series:
-        y = [r[key]["wape"] for r in results["history"].values()]
+        y = [r[key]["wape"] for r in history.values()]
         ax.plot(x, y, color=color, marker=marker, linewidth=2, markersize=7, label=label)
     ax.set_xticks(x)
     ax.set_ylim(bottom=0)
     ax.set_xlabel("Days of Delhi data available")
     ax.set_ylabel("Error, % of traffic")
-    ax.set_title("Delhi: error forecasting the next 1–3 hours")
+    ax.set_title(title)
     ax.legend(loc="lower left", ncols=2)
-    save(fig, "delhi_history.png")
+    save(fig, name)
+
+
+def delhi_few_roads(results):
+    """Error on roads never used in training, against the number of training roads."""
+    scores = results["few_roads"]["wape_by_day"]
+    budgets = [k for k in scores if k.isdigit()]
+    fig, ax = plt.subplots(figsize=(8, 4.6))
+    for key, label, color, marker, one_area_x in [
+        ("boosting", "Gradient boosting, Delhi only", MAGENTA, "D", 1060),
+        ("california_then_delhi", "Network, California then Delhi", BLUE, "o", 920),
+    ]:
+        x = [int(k) for k in budgets] + [results["few_roads"]["pool_roads"]]
+        y = [np.mean(scores[k][key]) for k in [*budgets, "all"]]
+        ax.plot(x, y, color=color, marker=marker, linewidth=2, markersize=7, label=label)
+        ax.plot(one_area_x, np.mean(scores["one_area"][key]), marker="*", color=color,
+                markersize=15, markeredgecolor="white", linestyle="none",
+                label="Same, roads all from one area")  # fmt: skip
+    none = np.mean(scores["none"]["california_then_delhi"])
+    ax.axhline(none, color=ORANGE, linewidth=2, linestyle="--", label="Network, California only")
+    ax.set_xscale("log")
+    ax.set_xticks([10, 100, 1000, 10_000], ["10", "100", "1,000", "10,000"])
+    ax.minorticks_off()
+    ax.set_ylim(15, 20)  # does not start at zero, so the differences can be seen
+    ax.set_yticks(range(15, 21))
+    ax.set_xlabel("Delhi roads used for training (log scale)")
+    ax.set_ylabel("Error on other roads, % of traffic (axis starts at 15)")
+    ax.set_title("Error on roads the model never saw")
+    ax.legend(loc="upper right", ncols=2)
+    save(fig, "delhi_few_roads.png")
 
 
 def delhi_total(results):
     example, days = results["example_total"], results["test_days"]
-    actual = np.array(example["actual"]).reshape(days, -1) / 1000
-    forecast = np.array(example["forecast"]).reshape(days, -1) / 1000
+    actual = np.array(example["actual"]).reshape(days, -1) / 1e6
+    forecast = np.array(example["forecast"]).reshape(days, -1) / 1e6
     fig, ax = plt.subplots(figsize=(10, 3.8))
     for day in range(days):
         x = day * 24 + np.arange(actual.shape[1])
@@ -226,8 +255,8 @@ def delhi_total(results):
     ]
     ax.set_xticks(np.arange(days) * 24 + 11, ticks)
     ax.set_ylim(0, actual.max() * 1.25)
-    ax.set_ylabel("Hourly counts, thousands")
-    ax.set_title("Central Delhi, all 988 road segments, August 2024")
+    ax.set_ylabel("Hourly counts, millions")
+    ax.set_title(f"Delhi, all {results['roads']:,} road segments, August 2024")
     ax.legend(loc="upper left", ncols=2)
     save(fig, "delhi_forecast.png")
 
@@ -291,11 +320,15 @@ if __name__ == "__main__":
     staleness(bengaluru)
     congestion_map(bengaluru, load_wards("data/bengaluru/wards.json"))
     bengaluru_trend(json.loads(Path("results/bengaluru_trend.json").read_text(encoding="utf-8")))
-    delhi = json.loads(Path("results/delhi.json").read_text())
-    chronos = json.loads(Path("results/delhi_chronos.json").read_text())
+    delhi = json.loads(Path("results/delhi_wide.json").read_text())
+    history = {days: groups["sample"] for days, groups in delhi["history"].items()}
+    chronos = json.loads(Path("results/delhi_wide_chronos.json").read_text())
     for days, row in chronos["history"].items():
-        delhi["history"][days].update(row)
-    delhi_history(delhi)
+        history[days].update(row)
+    delhi_history(
+        history, "Delhi, 1,000 random roads: error over the next 1–3 hours", "delhi_history.png"
+    )
+    delhi_few_roads(delhi)
     delhi_total(delhi)
     pems_horizon(json.loads(Path("results/pems08.json").read_text()))
     pems_forecast()

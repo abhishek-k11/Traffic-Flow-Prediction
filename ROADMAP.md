@@ -14,16 +14,17 @@ One step at a time. A step is done when its code is tested and its result is wri
 | 8 | Live-style data stream: replay Delhi hour by hour | Kafka | **Done** |
 | 9 | Process the raw Bengaluru files in parallel | Spark | **Done** |
 | 10 | Run the API with several copies | Kubernetes | **Done** |
+| 11 | Extend Delhi from 988 to 24,938 road segments | PyTorch, scikit-learn | **Done** |
 
 Steps 8–10 show how the project would run at a larger scale. The data fits on a laptop, so the basic install does not require them.
 
 ## Results so far
 
-**Step 1, ready-made model: it wins.** Chronos-3 tiny has the lowest error at every history length, from 17.6% with 2 days of data to 15.1% with 10. It beats every model built here on all 10 test days when averaged over history lengths.
+**Step 1, ready-made model: it wins.** In central Delhi, Chronos-3 tiny has the lowest error at every history length, from 17.6% with 2 days of data to 15.1% with 10. It beats every model built here on all 10 test days when averaged over history lengths.
 
 **Step 2, road connections: did not help.** Error was 0.2 to 0.8 points higher with road links than without. Neighbouring segments carry almost the same counts, so they add little information.
 
-**Step 3, significance: made the claims more careful.** Chronos-3's lead is statistically significant, and so is the gain from California pre-training for the same network. The California model on its own has no proven advantage over simple methods.
+**Step 3, significance: made the claims more careful.** In central Delhi, Chronos-3's lead is statistically significant, and so is the gain from California pre-training for the same network. The California model on its own has no proven advantage over simple methods.
 
 **Step 4, festivals: treating them as weekends did not help.** Traffic fell to about 83% of usual on Independence Day and 89% on Janmashtami, but marking them as weekend days raised the average error from 17.7% to 18.0% with 10 days of history.
 
@@ -46,5 +47,7 @@ Checking the API's answers by hand exposed a flaw in the 90% ranges: they were f
 **Step 9, Spark: built, with a new finding.** All 9.8 million raw rows show no steady rise in Bengaluru travel times from 2016 to 2018. Late 2018 was about 8% faster than late 2016 for the same trips, at night as well as in the evening.
 
 **Step 10, Kubernetes: built.** Three copies of the API share requests. GitHub deletes one and restarts all of them under steady traffic, and checks that at most 2 requests fail.
+
+**Step 11, wider Delhi: confirmed the main result, corrected one, and added a new one.** Chronos-3 also wins on the larger area (13.1% error with 10 days of data). The gain from California pre-training, significant in central Delhi, is not significant there. New: 100 training roads spread over the area work better than 988 from one district. The API model is now trained on all roads for that reason.
 
 **Versions.** Everything runs on current releases: Python 3.15 (Spark on 3.14, the newest it supports), Kafka 4.4 and the latest libraries. GitHub tests both Python 3.12 and 3.15.

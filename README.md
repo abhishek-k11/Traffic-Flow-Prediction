@@ -11,6 +11,7 @@ Most traffic forecasting research relies on dense road sensors in places like Ca
 | Question | City | Answer |
 |---|---|---|
 | What forecasts best with a few days of data? | Delhi | A ready-made model, Chronos-3, used as downloaded. Averaged over history lengths, it beats the models built here on all 10 test days. |
+| How many roads are needed to train a forecaster? | Delhi | About 100, if they are spread out. They work better than 988 roads from one area. |
 | Can a model trained in California forecast Indian traffic? | Delhi | It works without any Delhi training, but no clear win over simple methods was proven. |
 | Do road connections improve the forecast? | Delhi | No. The graph version is slightly worse. |
 | How many ward pairs must be measured? | Bengaluru | With 10%, the rest are estimated with a 2.5 minute average error. |
@@ -24,11 +25,11 @@ Most traffic forecasting research relies on dense road sensors in places like Ca
 
 ![Maps of forecast traffic in Delhi and travel times in Bengaluru](results/figures/app_maps.png)
 
-*Left: forecast vehicles per hour in central Delhi. Right: travel time at 6 pm from one Bengaluru ward (orange). Darker is more traffic, or longer.* Start it with `streamlit run app.py`.
+*Left: forecast vehicles per hour on 24,938 road segments in Delhi. Right: travel time at 6 pm from one Bengaluru ward (orange). Darker is more traffic, or longer.* Start it with `streamlit run app.py`.
 
 ## Delhi: forecasting traffic flow from a few days of data
 
-Hourly GPS probe counts on 988 road segments in central Delhi, August 2024. Each of the last 10 days is forecast in turn, 1 to 3 hours ahead, by models that saw only the days just before it.
+Hourly GPS probe counts on 24,938 road segments (1,400 km of road, counting each direction separately) in central, south and inner east Delhi, August 2024. That is about 330 square kilometres, not the whole city. Each of the last 10 days is forecast in turn, 1 to 3 hours ahead, by models that saw only the days just before it.
 
 ![Error against days of Delhi data](results/figures/delhi_history.png)
 
@@ -36,36 +37,66 @@ Total error as a share of total traffic (WAPE, lower is better):
 
 | Model | 2 days | 3 days | 5 days | 7 days | 10 days |
 |---|---|---|---|---|---|
-| Last hour | 31.8% | 31.8% | 31.8% | 31.8% | 31.8% |
-| Same hour yesterday | 24.3% | 24.3% | 24.3% | 24.3% | 24.3% |
-| Average by hour, weekday or weekend | 23.9% | 23.6% | 22.1% | 20.0% | 19.7% |
-| Gradient boosting, Delhi only | 23.6% | 22.2% | 20.2% | 20.5% | 17.7% |
-| Network, Delhi only | 27.3% | 23.3% | 20.7% | 21.1% | 18.2% |
-| Network, California only | 20.8% | 20.8% | 20.8% | 20.7% | 20.7% |
-| Network, California then Delhi | 23.1% | 21.8% | 20.3% | 20.4% | 17.6% |
-| **Chronos-3 tiny, ready-made** | **17.6%** | **17.5%** | **17.0%** | **15.6%** | **15.1%** |
+| Last hour | 28.1% | 28.1% | 28.1% | 28.1% | 28.1% |
+| Same hour yesterday | 21.4% | 21.4% | 21.4% | 21.4% | 21.4% |
+| Average by hour, weekday or weekend | 20.8% | 21.0% | 19.9% | 18.1% | 17.9% |
+| Gradient boosting, Delhi only | 19.8% | 19.0% | 17.8% | 17.4% | 16.2% |
+| Network, Delhi only | 25.8% | 19.3% | 17.6% | 17.1% | 16.1% |
+| Network, California only | 18.3% | 18.2% | 18.2% | 18.2% | 18.2% |
+| Network, California then Delhi | 20.1% | 19.3% | 17.5% | 17.2% | 15.9% |
+| **Chronos-3 tiny, ready-made** | **15.5%** | **15.2%** | **14.6%** | **13.5%** | **13.1%** |
 
-- **The ready-made model wins at every history length.** Chronos-3 is a general forecasting model from Amazon, used here as downloaded. With 2 days of data it is about as accurate as the best model built here is with 10.
-- **The California network also works in Delhi without any Delhi training**, but its lead over simple methods is not proven, and a second California network with a different training setup scored 23.1% instead of 20.8% at 2 days.
-- **With 10 days of data, local training clearly wins** over using the California network as it is (2.9 points better than it on average with boosting, on all 10 days).
-- **Pre-training gives a small, steady gain for the same network.** At 10 days it lowers the error by 0.6 points, on all 10 test days. Plain gradient boosting does equally well without it.
+Chronos-3 is slow, so this table uses 1,000 roads drawn at random, the same ones for every method. All other methods also ran on all 24,938 roads. Those errors are up to 0.6 points higher, with a near-identical ranking ([results/delhi_wide.json](results/delhi_wide.json)).
+
+- **The ready-made model wins at every history length.** Chronos-3 is a general forecasting model from Amazon, used here as downloaded. With 2 days of data it is slightly better than the best model built here is with 10.
+- **The California network also works in Delhi without any Delhi training**, but its lead over simple methods is not proven.
+- **With 10 days of data, local training pays off.** Gradient boosting then beats the California network by 1.9 points, on 9 of 10 days (corrected p = 0.10, so strong but not conclusive).
 
 #### Which differences are statistically real?
 
-Each day's error is averaged over the history lengths, and methods are compared on the same 10 test days with an exact Wilcoxon signed-rank test, Holm-corrected for the 8 comparisons.
+Each day's error is averaged over the history lengths, and methods are compared on the same 10 test days with an exact Wilcoxon signed-rank test, Holm-corrected for the 7 comparisons. The study was first done on 988 roads in central Delhi. The last column shows whether the difference was also significant there.
 
-| Comparison | Difference in error (95% interval) | Days won | Corrected p |
-|---|---|---|---|
-| Chronos-3 vs gradient boosting | −4.4 points (−6.0 to −2.9) | 10 of 10 | **0.016** |
-| Chronos-3 vs California only | −4.2 points (−5.4 to −2.9) | 10 of 10 | **0.016** |
-| Chronos-3 vs California then Delhi | −4.1 points (−5.8 to −2.5) | 10 of 10 | **0.016** |
-| California then Delhi vs Delhi only | −1.7 points (−3.8 to −0.5) | 10 of 10 | **0.016** |
-| With vs without road connections | +0.5 points (+0.3 to +0.8) | 1 of 10 | **0.039** |
-| California then Delhi vs gradient boosting | −0.3 points (−0.7 to +0.1) | 6 of 10 | 1.0 |
-| California only vs gradient boosting | −0.2 points (−1.8 to +1.3) | 5 of 10 | 1.0 |
-| California only vs average by hour | −1.3 points (−3.7 to +1.0) | 7 of 10 | 1.0 |
+| Comparison | Difference in error, points (95% interval) | Days won | Corrected p | Significant in central Delhi? |
+|---|---|---|---|---|
+| Chronos-3 vs gradient boosting | −3.7 (−4.9 to −2.6) | 10 of 10 | **0.014** | yes |
+| Chronos-3 vs California only | −3.8 (−4.9 to −2.7) | 10 of 10 | **0.014** | yes |
+| Chronos-3 vs California then Delhi | −3.7 (−5.1 to −2.3) | 10 of 10 | **0.014** | yes |
+| California then Delhi vs Delhi only | −1.3 (−3.3 to −0.1) | 9 of 10 | 0.15 | yes |
+| California then Delhi vs gradient boosting | −0.1 (−0.5 to +0.6) | 8 of 10 | 0.39 | no |
+| California only vs gradient boosting | +0.1 (−1.1 to +1.2) | 4 of 10 | 0.62 | no |
+| California only vs average by hour | −1.5 (−3.2 to +0.2) | 7 of 10 | 0.39 | no |
 
-This overall test was added after the first analysis, which tested every history length separately. With 38 comparisons and 10 days, that version could not call any result significant, however consistent. Both are in [results/delhi_significance.json](results/delhi_significance.json). Test days share training days, so the true uncertainty is somewhat larger than shown.
+**Chronos-3's lead holds in both areas. The gain from California pre-training does not.** It was significant in central Delhi, but on the wider area it comes mostly from the 2-day case and is gone by 7 days.
+
+This overall test was added after the first analysis, which tested every history length separately. With so many comparisons and only 10 days, that version could not call any result significant, however consistent. Both are in [results/delhi_significance.json](results/delhi_significance.json). Test days share training days, so the true uncertainty is somewhat larger than shown.
+
+#### A few roads are enough for training, if they are spread out
+
+Models were trained on 10 days from a limited set of roads, then tested on 7,099 other roads. Test roads share no uninterrupted stretch with training roads and lie outside central Delhi.
+
+![Error on unseen roads against number of training roads](results/figures/delhi_few_roads.png)
+
+| Training roads | Network, California then Delhi | Gradient boosting |
+|---|---|---|
+| 10, spread out | 18.1% | 18.0% |
+| 100, spread out | 16.6% | 16.7% |
+| 1,000, spread out | 16.1% | 16.3% |
+| 17,477, spread out | 16.0% | 16.4% |
+| 988, all from one area (30 areas tried) | 17.4% | 17.7% |
+| 988, central Delhi | 18.1% | 18.2% |
+
+- **100 roads spread over the area get within 0.6 points of using all 17,477.** From about 1,000 roads there is nothing more to gain.
+- **The same number of roads from one compact area is clearly worse**: by 1.3 points on average, on all 10 days (corrected p = 0.012). Even 100 spread-out roads beat 988 from one area.
+- **For a city with little data**, this suggests collecting training data from a few roads across the city, not from many roads in one district. The Bengaluru survey test below points the same way.
+- The unseen roads still need their own recent counts as input. What carries over is the trained model, not the measurements.
+
+![Actual and forecast total traffic over ten days](results/figures/delhi_forecast.png)
+
+*All roads added together, one hour ahead, using 10 days of history. Totals are easier to predict than single roads: the error here is 6%.*
+
+### Closer tests in central Delhi
+
+The next three tests use the 988 segments around Kartavya Path. They were not repeated on the wider area.
 
 #### Road connections do not help
 
@@ -76,7 +107,7 @@ The same network was trained with and without messages between connected roads:
 | With road connections | 23.4% | 19.9% | 17.8% |
 | Without | **22.6%** | **19.3%** | **17.6%** |
 
-A likely reason is that neighbours carry little new information at hourly resolution. Where one segment leads straight into the next, their counts typically differ by only 1.4%. That close match is also good evidence that the data and the road links are genuine. It means the 988 segments behave more like about 390 separate streams of traffic.
+Averaged over history lengths, the version with connections is 0.5 points worse, a small but significant difference (corrected p = 0.039). A likely reason is that neighbours carry little new information at hourly resolution. Where one segment leads straight into the next, their counts typically differ by only 1.4%. That close match is also good evidence that the data and the road links are genuine. It means the 988 segments behave more like about 390 separate streams of traffic. On the wider area the typical difference is 2.1%, with about 7,500 streams.
 
 #### Festivals change traffic, but are not like weekends
 
@@ -92,10 +123,6 @@ Traffic ran at about 83% of its usual level on Independence Day and 89% on Janma
 | Plus both | 20.5% | 18.9% |
 
 The models were given the recorded rain for the hours being forecast, so this is already a best case. Counts in heavy rain were about 4% above usual, but that rests on only 12 daytime hours. It rained on every one of the 20 days, so there is little dry weather to compare with, and the rain figures are an estimate for a wide area, not a gauge on these roads. A longer period could give a different answer.
-
-![Actual and forecast total traffic over ten days](results/figures/delhi_forecast.png)
-
-*All roads added together, using 10 days of history. Totals are easier to predict than single roads: the error here is 7%.*
 
 ## Bengaluru: estimating travel times from sparse measurements
 
@@ -221,9 +248,11 @@ streamlit run app.py                 # interactive maps of Delhi and Bengaluru
 Reproduce every number and figure (CPU is enough):
 
 ```bash
-python scripts/delhi_experiments.py
+python scripts/delhi_experiments.py                       # central Delhi
 python scripts/delhi_graph.py                    # road connections, about 30 minutes
 pip install -e ".[foundation]" && python scripts/delhi_chronos.py     # about 2 hours on a laptop CPU
+python scripts/delhi_wide.py                     # all 24,938 roads, about 2 hours
+python scripts/delhi_chronos.py --area wide      # 1,000 random roads, about 2 hours
 python scripts/delhi_events.py                   # festivals and rain
 python scripts/delhi_significance.py
 python scripts/bengaluru_experiments.py
@@ -259,7 +288,7 @@ docker run --rm -p 8000:8000 traffic-api
 | `POST /delhi/forecast` | Vehicle counts on one road for the next 3 hours, from its last 24 hours |
 | `GET /health` | Whether the service is running |
 
-The Delhi endpoint uses the small network trained on California and then Delhi, not Chronos-3. Chronos-3 is more accurate (15.1% against 17.6% error with 10 days of history), but slower and a much larger download. Delhi forecasts are only meaningful for roads like those in the training area. Rebuild both models with `python scripts/train_serving.py`.
+The Delhi endpoint uses the small network trained on California and then Delhi, not Chronos-3. It is trained on all 24,938 Delhi segments. Chronos-3 is more accurate (13.1% against 15.9% error with 10 days of history), but slower and a much larger download. Delhi forecasts are only meaningful for roads like those in the training area. Rebuild both models with `python scripts/train_serving.py`.
 
 ## Running several copies with Kubernetes
 
@@ -367,15 +396,16 @@ app.py, api.py       interactive maps, prediction API
 compose.yaml         Kafka stream and Spark job
 k8s/                 Kubernetes set-up for the API
 scripts/             download, experiments, training, evaluation, figures
+datasets/            compact Delhi counts (CC BY 4.0)
 results/             saved metrics and figures
 tests/               unit tests, run on every push
 ```
 
 ## Limitations
 
-- **Delhi covers 20 days in one monsoon month and one central area.** Probe counts are a sample of vehicles, not all of them. The test days include one public holiday, Janmashtami.
+- **Delhi covers 20 days in one monsoon month.** The area is central, south and inner east Delhi. Old Delhi, Rohini, Dwarka and other outer districts are not in the data. Probe counts are a sample of vehicles, not all of them. The test days include one public holiday, Janmashtami.
 - **The Delhi file's origin is only partly documented.** Its daily, weekly and holiday patterns look genuine, but how the counts were collected is not described.
-- Transfer was tested from one source region only.
+- Transfer was tested from one source region only, and the test of few training roads used 10 days of history only.
 - Chronos-3's training data is not fully known here, so it cannot be ruled out that it included similar traffic data. It also shares information between roads at each forecast time, which the other models do not.
 - Bengaluru values are **travel times, not vehicle counts**, averaged over a quarter for each hour of the day. They describe typical conditions, not a particular day, rain or an accident.
 - They come from Uber trips, and pairs with few trips were withheld for privacy. Test pairs are therefore ones people do travel by Uber. Errors on rarely travelled pairs may be higher.
@@ -395,7 +425,7 @@ Planned steps and their status are in [ROADMAP.md](ROADMAP.md).
 ## Data and references
 
 - **Uber Movement, Bengaluru**, (c) Uber Technologies. Uber released Movement data under a Creative Commons Attribution, Non-Commercial licence. Downloaded from [this mirror](https://github.com/syedmisbah/Uber-movement-bangalore-dataset).
-- **[New Delhi Traffic Probe & Analytics 2024](https://www.kaggle.com/datasets/rawsi18/new-delhi-traffic-probe-and-analytics-2024)** by Ryan Madhuwala and Parv Mittal, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This project uses the 988 central Delhi segments prepared in [this repository](https://github.com/mehulCU/ml-pso-traffic-route-optimization), and derives forecasts from them.
+- **[New Delhi Traffic Probe & Analytics 2024](https://www.kaggle.com/datasets/rawsi18/new-delhi-traffic-probe-and-analytics-2024)** by Ryan Madhuwala and Parv Mittal, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [datasets/delhi_wide.npz](datasets/delhi_wide.npz) is a compact copy: the counts are unchanged, each road is reduced to its two end points, and other fields are left out. `scripts/prepare_delhi_wide.py` rebuilds it from the original. The 988 central segments come from [this repository](https://github.com/mehulCU/ml-pso-traffic-route-optimization).
 - **Chronos-3**, forecasting model by Amazon, Apache 2.0 licence, from [amazon-science/chronos-forecasting](https://github.com/amazon-science/chronos-forecasting)
 - **Rain** in Delhi from the [Open-Meteo](https://open-meteo.com/) historical weather API
 - **PEMS08**, from Caltrans PeMS, downloaded from the [ASTGNN repository](https://github.com/guoshnBJTU/ASTGNN).
@@ -404,6 +434,6 @@ Planned steps and their status are in [ROADMAP.md](ROADMAP.md).
 - Vovk et al., *Algorithmic Learning in a Random World*, Springer 2005 (conformal prediction)
 - Shao et al., *Spatial-Temporal Identity: A Simple yet Effective Baseline for Multivariate Time Series Forecasting*, CIKM 2022
 
-None of the datasets is stored in this repository. The code is under the MIT licence.
+Only the compact Delhi file is stored in this repository, under its own CC BY 4.0 licence. The other datasets are downloaded. The code is under the MIT licence.
 
 To cite this work, use the "Cite this repository" button on GitHub or [CITATION.cff](CITATION.cff).

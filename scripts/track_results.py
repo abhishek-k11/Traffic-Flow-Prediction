@@ -33,6 +33,22 @@ def delhi_runs():
             yield "Delhi flow", name, params, summary, {"error_percent": curve}, RESULTS / file
 
 
+def delhi_wide_runs():
+    """The same test on the wide area: all roads, and Chronos-3 on a random 1,000."""
+    history = (read("delhi_wide.json") or {}).get("history", {})
+    all_roads = {days: groups["all"] for days, groups in history.items()}
+    chronos = (read("delhi_wide_chronos.json") or {}).get("history", {})
+    for rows, file, roads in (
+        (all_roads, "delhi_wide.json", 24_938),
+        (chronos, "delhi_wide_chronos.json", 1_000),
+    ):
+        for method in next(iter(rows.values()), {}):
+            curve = {int(days): row[method]["wape"] for days, row in rows.items()}
+            summary = {f"error_{days}_days": value for days, value in curve.items()}
+            params = {"method": method, "roads": roads, "test_days": 10}
+            yield "Delhi wide", method, params, summary, {"error_percent": curve}, RESULTS / file
+
+
 def bengaluru_runs():
     """Error by share of ward pairs observed, averaged over random splits."""
     results = read("bengaluru.json")
@@ -78,7 +94,7 @@ def california_runs():
 
 if __name__ == "__main__":
     added = skipped = 0
-    for runs in (delhi_runs, bengaluru_runs, california_runs):
+    for runs in (delhi_runs, delhi_wide_runs, bengaluru_runs, california_runs):
         for experiment, name, params, summary, curves, file in runs():
             if log_run(experiment, name, params, summary, curves, [file]):
                 added += 1

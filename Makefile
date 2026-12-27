@@ -18,6 +18,7 @@ experiments:
 	python scripts/delhi_experiments.py
 	python scripts/delhi_graph.py
 	python scripts/delhi_events.py
+	python scripts/delhi_wide.py
 	python scripts/delhi_significance.py
 
 train:

@@ -17,7 +17,7 @@ from trafficflow.bengaluru import (  # noqa: E402
 from trafficflow.delhi import (  # noqa: E402
     HourlyCounts,
     RoadNet,
-    load_delhi,
+    load_wide,
     make_samples,
     network_forecast,
     road_scale,
@@ -101,9 +101,9 @@ def test_single_road_matches_the_training_pipeline():
         )
 
 
-@pytest.mark.skipif(not (ROOT / "data/delhi/counts.npz").exists(), reason="no dataset")
 def test_served_delhi_model_beats_repeating_yesterday():
-    data = load_delhi(ROOT / "data")
+    data = load_wide().data
+    data.counts = data.counts[:, ::25]
     scale, origins = road_scale(data.counts), np.arange(23, data.hours - 3)
     x, y = make_samples(data, origins, scale)
     pred = network_forecast(load_flow_model(ROOT / "checkpoints/api_delhi.pt"), x, scale)

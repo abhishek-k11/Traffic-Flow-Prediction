@@ -1,8 +1,12 @@
+import json
+import zipfile
+
 import numpy as np
 import pytest
 import torch
 
 from trafficflow.delhi import (
+    DELHI_DAYS,
     HORIZON,
     LAGS,
     HourlyCounts,
@@ -12,13 +16,17 @@ from trafficflow.delhi import (
     fit_network,
     graph_forecast,
     hourly_profile,
+    links_from_lines,
+    load_wide,
     make_samples,
     neighbour_lists,
     network_forecast,
     parse_delhi,
     parse_links,
+    parse_wide,
     road_scale,
     same_hour_yesterday,
+    streams,
 )
 
 
@@ -123,3 +131,71 @@ def test_graph_network_trains_and_keeps_its_starting_point(city):
     true = y.reshape(-1, 30, HORIZON).transpose(0, 2, 1) * scale
     yesterday = same_hour_yesterday(city, np.arange(LAGS - 1, 90))
     assert np.abs(before - true).mean() < np.abs(yesterday - true).mean()
+
+
+def write_day(archive, day, counts):
+    """``counts`` maps a segment id to its count, the same in every hour."""
+    road = {
+        s: {
+            "geometry": {"coordinates": [[77.1, 28.5], [77.15, 28.5], [77.2, 28.6]]},
+            "properties": {
+                "segmentId": s,
+                "streetName": None,
+                "segmentProbeCounts": [{"timeSet": h + 2, "probeCount": c + h} for h in range(24)],
+            },
+        }
+        for s, c in counts.items()
+    }
+    features = [{"geometry": None, "properties": {"jobName": "about the file"}}, *road.values()]
+    name = f"x/probe_counts/geojson/new_delhi__{day}_to_{day}_.geojson"
+    archive.writestr(name, json.dumps({"features": features}))
+
+
+def test_parse_wide_orders_days_hours_and_segments(tmp_path):
+    path = tmp_path / "raw.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        write_day(archive, "2024-08-12", {5: 200, 3: 100})  # days and roads out of order
+        write_day(archive, "2024-08-11", {3: 10, 5: 20})
+    out = parse_wide(path)
+    assert out["segments"].tolist() == ["3", "5"]
+    assert out["counts"].shape == (48, 2)
+    assert out["counts"][[0, 23, 24]].tolist() == [[10, 20], [33, 43], [100, 200]]
+    assert out["lines"][0].tolist() == [77.1, 28.5, 77.2, 28.6]
+    with zipfile.ZipFile(path, "w") as archive:
+        write_day(archive, "2024-08-11", {3: 10, 5: 20})
+        write_day(archive, "2024-08-12", {3: 100})
+    with pytest.raises(ValueError, match="differ"):
+        parse_wide(path)
+
+
+def test_streams_join_roads_only_where_nothing_can_turn():
+    # 0 -> 1 -> 2, then 2 splits into 3 and 4. The last road is the way back along 0.
+    lines = np.array([[0, 0, 1, 0], [1, 0, 2, 0], [2, 0, 3, 0], [3, 0, 4, 0], [3, 0, 3, 1],
+                      [1, 0, 0, 0]])  # fmt: skip
+    links = links_from_lines(lines)
+    assert as_pairs(links) == {(0, 1), (1, 2), (2, 3), (2, 4)}
+    label = streams(links, len(lines))
+    assert label[0] == label[1] == label[2]
+    assert len(set(label.tolist())) == 4
+
+
+def test_the_wide_dataset_is_complete():
+    wide = load_wide()
+    assert wide.data.counts.shape == (DELHI_DAYS * 24, 24_938)
+    assert len(set(wide.segments.tolist())) == len(wide.names) == len(wide.lines) == 24_938
+    assert wide.index_of(wide.segments[[7, 3]]).tolist() == [7, 3]
+    with pytest.raises(ValueError, match="not in"):
+        wide.index_of(np.array(["1"]))
+
+
+def test_boosting_can_forecast_roads_it_was_not_trained_on(city):
+    scale, origins = road_scale(city.counts), np.arange(LAGS - 1, 90)
+    train = HourlyCounts(city.counts[:, :20], city.weekend)
+    new = HourlyCounts(city.counts[:, 20:], city.weekend)
+    x, y = make_samples(train, origins, scale[:20])
+    x_new, y_new = make_samples(new, origins, scale[20:])
+    forecast = boosting_forecast(x, y, scale[:20], x_new, test_scale=scale[20:])
+    true = y_new.reshape(-1, 10, HORIZON).transpose(0, 2, 1) * scale[20:]
+    yesterday = same_hour_yesterday(new, origins)
+    assert forecast.shape == true.shape
+    assert np.abs(forecast - true).mean() < np.abs(yesterday - true).mean()

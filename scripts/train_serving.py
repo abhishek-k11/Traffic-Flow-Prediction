@@ -13,6 +13,7 @@ from trafficflow.delhi import (
     california_hourly,
     fit_network,
     load_delhi,
+    load_wide,
     make_samples,
     road_scale,
 )
@@ -41,11 +42,13 @@ def main():
     travel = ConformalRange(WardGraphNetwork(wards)).fit(pairs, minutes)
     save_travel_time_model(travel, args.out_dir / "api_bengaluru.pt")
 
-    # Delhi: California first, then Delhi. The API model may use all 20 days. The stream
-    # replays the last 10 days, so its model must only see the first 10.
+    # Delhi: California first, then Delhi. The API model may use all 20 days and all roads of
+    # the wide area, because models trained in one area do worse elsewhere. The stream replays
+    # the last 10 days in central Delhi, so its model must only see the first 10.
     california, delhi = california_hourly(load_pems08(args.data_dir)), load_delhi(args.data_dir)
     base = train_flow(california, california.hours, None, 2e-3)[0]
-    save_flow_model(train_flow(delhi, delhi.hours, base, 5e-4)[0], args.out_dir / "api_delhi.pt")
+    wide = load_wide().data
+    save_flow_model(train_flow(wide, wide.hours, base, 5e-4)[0], args.out_dir / "api_delhi.pt")
     with np.load(args.data_dir / "delhi" / "counts.npz") as archive:
         segments = archive["segments"].tolist()
     model, scale = train_flow(delhi, 10 * 24, base, 5e-4)

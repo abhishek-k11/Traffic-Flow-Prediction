@@ -4,6 +4,9 @@ Chronos-3 (Amazon, December 2026) is pre-trained on many time series and used he
 any extra training. It gets the same history and is scored on the same hours as every
 other method. Needs: pip install -e ".[foundation]" and internet for the first download.
 
+With --area wide it runs on 1,000 roads drawn at random from all 24,938, and writes
+results/delhi_wide_chronos.json. Every road would take about two days on a laptop CPU.
+
 Progress is saved after every test day, so the script can be stopped and restarted.
 """
 
@@ -15,8 +18,9 @@ from pathlib import Path
 import numpy as np
 import torch
 from delhi_experiments import HISTORY_DAYS, TEST_DAYS, summarise
+from delhi_wide import sample_roads
 
-from trafficflow.delhi import HORIZON, load_delhi
+from trafficflow.delhi import HORIZON, load_delhi, load_wide
 
 
 def forecast_day(pipeline, counts, day, days, batch_size):
@@ -36,20 +40,33 @@ def forecast_day(pipeline, counts, day, days, batch_size):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="amazon/chronos-3-tiny")
+    parser.add_argument("--area", choices=["central", "wide"], default="central")
     parser.add_argument("--data-dir", default="data")
-    parser.add_argument("--out", type=Path, default=Path("results/delhi_chronos.json"))
+    parser.add_argument("--out", type=Path, help="default: a file in results/ for the area")
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = parser.parse_args()
 
     from chronos import BaseChronosPipeline
 
-    delhi = load_delhi(args.data_dir)
+    folder, name = Path(args.data_dir) / "delhi", args.model.replace("/", "_")
+    if args.area == "wide":
+        delhi = load_wide().data
+        delhi.counts = delhi.counts[:, sample_roads(delhi.counts.shape[1])]
+        out, cache = Path("results/delhi_wide_chronos.json"), folder / "chronos_wide" / name
+    else:
+        delhi = load_delhi(args.data_dir)
+        out, cache = Path("results/delhi_chronos.json"), folder / "chronos" / name
+    out = args.out or out
     pipeline = BaseChronosPipeline.from_pretrained(args.model, device_map=args.device)
-    cache = Path(args.data_dir) / "delhi" / "chronos" / args.model.replace("/", "_")
     cache.mkdir(parents=True, exist_ok=True)
 
-    results = {"model": args.model, "test_days": TEST_DAYS, "history": {}}
+    results = {
+        "model": args.model,
+        "roads": delhi.counts.shape[1],
+        "test_days": TEST_DAYS,
+        "history": {},
+    }
     test_days = range(delhi.hours // 24 - TEST_DAYS, delhi.hours // 24)
     done, total = 0, len(HISTORY_DAYS) * TEST_DAYS
     for days in HISTORY_DAYS:
@@ -75,16 +92,9 @@ def main():
             f"==> {days} days: error {results['history'][str(days)]['chronos']['wape']:.1f}%",
             flush=True,
         )
-    args.out.write_text(json.dumps(results, indent=1))
-
-    # One-hour-ahead forecasts with the longest history, for the map in app.py.
-    one_hour = np.stack([c["chronos"][:, 0] for c in cells]).round().astype(np.uint16)
-    np.savez_compressed(
-        args.out.with_name("delhi_map_forecast.npz"),
-        forecast=one_hour,  # (days, hours 0 to 21, roads)
-        first_day=test_days[0],
-    )
-    print(f"saved {args.out}")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(results, indent=1))
+    print(f"saved {out}")
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ import pytest
 
 testing = pytest.importorskip("streamlit.testing.v1")
 ROOT = Path(__file__).parent.parent
-NEEDED = ["delhi/counts.npz", "delhi/roads.npz", "bengaluru/2018-4.npz", "bengaluru/wards.json"]
+NEEDED = ["bengaluru/2018-4.npz", "bengaluru/wards.json"]
 pytestmark = pytest.mark.skipif(
     not all((ROOT / "data" / name).exists() for name in NEEDED), reason="datasets not downloaded"
 )
@@ -21,7 +21,10 @@ def map_centre(app):
 def test_every_page_opens():
     app = testing.AppTest.from_file(str(ROOT / "app.py"), default_timeout=300).run()
     assert not app.exception and len(app.metric) == 3
-    assert map_centre(app) == pytest.approx((28.61, 77.22), abs=0.02)  # New Delhi
+    assert map_centre(app) == pytest.approx((28.565, 77.215), abs=0.01)  # latitude, longitude
+    whole = app.metric[1].value
+    app.segmented_control[1].set_value("South").run()
+    assert not app.exception and app.metric[1].value != whole
     for page in ("Bengaluru travel times", "Findings"):
         app.segmented_control[0].set_value(page).run()
         assert not app.exception, page
