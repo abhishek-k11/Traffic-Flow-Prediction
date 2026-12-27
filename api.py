@@ -25,7 +25,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="Traffic prediction for Indian cities",
-    version="0.7.0",
+    version="0.8.0",
     description=(
         "Research demo by Abhishek Kumar. Bengaluru travel times describe October to December "
         "2018. Delhi forecasts were trained on August 2024. Not for live navigation."

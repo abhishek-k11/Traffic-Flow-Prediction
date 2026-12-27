@@ -243,6 +243,30 @@ docker run --rm -p 8000:8000 traffic-api
 
 The Delhi endpoint uses the small network trained on California and then Delhi, not Chronos-3. Chronos-3 is more accurate (15.1% against 17.6% error with 10 days of history), but slower and a much larger download. Delhi forecasts are only meaningful for roads like those in the training area. Rebuild both models with `python scripts/train_serving.py`.
 
+## Live-style streaming with Kafka
+
+```bash
+python scripts/download_data.py --only delhi
+docker compose up --build --detach
+docker compose logs --follow watch       # Ctrl+C stops watching
+docker compose down                      # stop everything
+```
+
+```mermaid
+flowchart LR
+    A[replay<br>counts, hour by hour] --> B[(Kafka<br>delhi.counts)]
+    B --> C[forecast<br>next 3 hours per road]
+    C --> D[(Kafka<br>delhi.forecasts)]
+    B --> E[watch<br>forecast against actual]
+    D --> E
+```
+
+This replays August 2024, it is not live data. One replayed hour takes one second (`HOUR_SECONDS` changes that). The model saw only the first 10 days and is scored on the last 10: its one-hour-ahead error is 15.7%, the same as when it runs offline, against 24.6% for "same hour yesterday".
+
+- Each road is a message key, so its readings stay in order, and up to three forecasters can share the work: `docker compose up --detach --scale forecast=3`.
+- Repeated and late messages are ignored. A missing hour restarts that road's 24-hour history.
+- A restarted forecaster rebuilds its memory by reading the topic again.
+
 ## Experiment tracking
 
 ```bash
@@ -288,6 +312,7 @@ src/trafficflow/
   maps.py            shapes and colours for the demo
   serving.py         saved models for the API
   tracking.py        optional MLflow records
+  streaming.py       forecasting from a message stream
   stats.py           paired significance tests
   bengaluru.py       ward data, borders, leak-free splits, survey designs
   sparse_models.py   distance, nearest trips, boosting, ward networks, ranges
@@ -296,6 +321,7 @@ src/trafficflow/
   baselines.py       last value, historical average, linear regression
   training.py        training loop      metrics.py   MAE, RMSE, MAPE
 app.py, api.py       interactive demo, prediction API
+compose.yaml         Kafka, replay, forecaster and scoreboard
 scripts/             download, experiments, training, evaluation, figures
 results/             saved metrics and figures
 tests/               unit tests, run on every push

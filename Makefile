@@ -1,4 +1,4 @@
-.PHONY: install data test lint experiments train figures app serve docker track
+.PHONY: install data test lint experiments train figures app serve docker track stream
 
 install:
 	pip install -e ".[app,dev]"
@@ -42,3 +42,7 @@ docker:
 track:
 	python scripts/track_results.py
 	mlflow ui --backend-store-uri sqlite:///mlflow.db
+
+stream:
+	docker compose up --build --detach
+	docker compose logs --follow watch

@@ -1,4 +1,4 @@
-"""Train the two models behind the API and save them in checkpoints/."""
+"""Train the models behind the API and the Kafka stream, and save them in checkpoints/."""
 
 import argparse
 from pathlib import Path
@@ -18,6 +18,14 @@ from trafficflow.delhi import (
 )
 from trafficflow.serving import save_flow_model, save_travel_time_model
 from trafficflow.sparse_models import ConformalRange, WardGraphNetwork
+from trafficflow.streaming import save_stream_model
+
+
+def train_flow(data, hours, pretrained, lr):
+    """Fit on the first ``hours`` only, and return the network with each road's average."""
+    scale = road_scale(data.counts[:hours])
+    x, y = make_samples(data, np.arange(LAGS - 1, hours - HORIZON), scale)
+    return fit_network(x, y, scale, seed=0, pretrained=pretrained, lr=lr), scale
 
 
 def main():
@@ -33,16 +41,15 @@ def main():
     travel = ConformalRange(WardGraphNetwork(wards)).fit(pairs, minutes)
     save_travel_time_model(travel, args.out_dir / "api_bengaluru.pt")
 
-    # Delhi: California first, then all 20 days of Delhi.
-    model = None
-    for data, lr in [
-        (california_hourly(load_pems08(args.data_dir)), 2e-3),
-        (load_delhi(args.data_dir), 5e-4),
-    ]:
-        scale = road_scale(data.counts)
-        x, y = make_samples(data, np.arange(LAGS - 1, data.hours - HORIZON), scale)
-        model = fit_network(x, y, scale, seed=0, pretrained=model, lr=lr)
-    save_flow_model(model, args.out_dir / "api_delhi.pt")
+    # Delhi: California first, then Delhi. The API model may use all 20 days. The stream
+    # replays the last 10 days, so its model must only see the first 10.
+    california, delhi = california_hourly(load_pems08(args.data_dir)), load_delhi(args.data_dir)
+    base = train_flow(california, california.hours, None, 2e-3)[0]
+    save_flow_model(train_flow(delhi, delhi.hours, base, 5e-4)[0], args.out_dir / "api_delhi.pt")
+    with np.load(args.data_dir / "delhi" / "counts.npz") as archive:
+        segments = archive["segments"].tolist()
+    model, scale = train_flow(delhi, 10 * 24, base, 5e-4)
+    save_stream_model(model, scale, segments, args.out_dir / "stream_delhi.pt")
     print(f"saved models in {args.out_dir}")
 
 

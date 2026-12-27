@@ -11,8 +11,8 @@ One step at a time. A step is done when its code is tested and its result is wri
 | 5 | Interactive map and public demo | pydeck, Streamlit Community Cloud | **In progress**: app done, publishing left |
 | 6 | Prediction API | FastAPI, Docker | **Done** |
 | 7 | Experiment tracking | MLflow | **Done** |
-| 8 | Live-style data stream: replay Delhi hour by hour | Kafka | Next |
-| 9 | Process the raw Bengaluru files in parallel | Spark | Planned |
+| 8 | Live-style data stream: replay Delhi hour by hour | Kafka | **Done** |
+| 9 | Process the raw Bengaluru files in parallel | Spark | Next |
 | 10 | Run the API with several copies | Kubernetes | Planned |
 
 Steps 8–10 are for learning and demonstration. The data fits on a laptop, so the project does not need them to work, and the basic install will never require them.
@@ -40,3 +40,5 @@ Steps 8–10 are for learning and demonstration. The data fits on a laptop, so t
 Checking the API's answers by hand exposed a flaw in the 90% ranges: they were far too narrow for short trips. That is fixed, and the ranges are now tested by distance.
 
 **Step 7, experiment tracking: built.** All 29 saved results load into MLflow for side-by-side comparison, and new training runs can be recorded with `--track`.
+
+**Step 8, Kafka: built.** A replay of the last 10 Delhi days, forecast hour by hour, reaches exactly the offline accuracy (15.7% error one hour ahead). GitHub starts the whole system on every push and checks that two days of forecasts are scored.

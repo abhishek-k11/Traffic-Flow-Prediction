@@ -28,3 +28,20 @@ jobs:
           curl --fail --silent --show-error "http://localhost:8000/bengaluru/travel-time?origin=Hudi&destination=Devasandra&hour=18"
       - if: always()
         run: docker logs api
+
+  kafka:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build replay
+      - name: Download the Delhi counts
+        run: >
+          docker run --rm --user root --entrypoint python --volume ./data:/app/data traffic-stream
+          -c "from pathlib import Path; from trafficflow.download import download_delhi; download_delhi(Path('data'))"
+      - run: docker compose up --detach kafka replay forecast
+        env:
+          HOUR_SECONDS: "0.2"
+      - name: Score two days of live forecasts
+        run: docker compose run --rm watch watch --stop-after 48 --timeout 240
+      - if: always()
+        run: docker compose logs --tail 40
