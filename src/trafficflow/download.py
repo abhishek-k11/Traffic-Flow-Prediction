@@ -87,6 +87,16 @@ def download_bengaluru(data_dir: Path, quarters: list[str] | None = None) -> Non
             np.savez_compressed(folder / f"{quarter}.npz", minutes=parse_quarter(csv_path))
 
 
+def download_raw_bengaluru(data_dir: Path, quarters: list[str] | None = None) -> None:
+    """Keep the original CSV files (360 MB in all) for the Spark job."""
+    folder = data_dir / "bengaluru" / "raw"
+    folder.mkdir(parents=True, exist_ok=True)
+    for quarter, sha256 in QUARTER_SHA256.items():
+        path = folder / f"bangalore-wards-{quarter}-All-HourlyAggregate.csv"
+        if (not quarters or quarter in quarters) and not path.exists():
+            path.write_bytes(fetch(UBER_BASE + path.name, sha256))
+
+
 def download_delhi(data_dir: Path) -> None:
     folder = data_dir / "delhi"
     folder.mkdir(parents=True, exist_ok=True)

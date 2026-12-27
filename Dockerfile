@@ -1,6 +1,6 @@
 # API:     docker build -t traffic-api .  &&  docker run --rm -p 8000:8000 traffic-api
 # Stream:  docker compose up --build
-FROM python:3.12-slim AS base
+FROM python:3.15-slim AS base
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu

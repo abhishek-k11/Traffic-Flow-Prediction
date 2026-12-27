@@ -1,9 +1,12 @@
 # docker compose up --build --detach
 # docker compose logs --follow watch
 # docker compose down
+#
+# The Spark job is separate and only runs when asked for:
+# docker compose run --build --rm spark
 services:
   kafka:
-    image: apache/kafka:4.3.1
+    image: apache/kafka:4.4.0
     ports:
       - "127.0.0.1:9092:9092"
     environment:
@@ -47,3 +50,13 @@ services:
   watch:
     <<: *worker
     command: watch
+
+  spark:
+    profiles: [spark]
+    build:
+      context: .
+      dockerfile: Dockerfile.spark
+    image: traffic-spark
+    volumes:
+      - ./data/bengaluru:/app/data/bengaluru
+      - ./results:/app/results

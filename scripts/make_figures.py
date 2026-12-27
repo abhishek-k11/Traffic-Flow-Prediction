@@ -166,6 +166,27 @@ def congestion_map(results, wards):
     save(fig, "bengaluru_congestion.png")
 
 
+def bengaluru_trend(results):
+    minutes, ratio = results["typical_minutes"], results["evening_ratio"]
+    fig, axes = plt.subplots(1, 2, figsize=(11, 3.8))
+    x = np.arange(len(minutes))
+    for ax, values, title, digits in [
+        (axes[0], minutes, "Typical trip, minutes", 1),
+        (axes[1], ratio, "6 pm travel time compared with 2–4 am", 2),
+    ]:
+        y = list(values.values())
+        ax.plot(x, y, color=BLUE, linewidth=2, marker="o", markersize=6)
+        for i in (int(np.argmax(y)), len(y) - 1):
+            ax.annotate(
+                f"{y[i]:.{digits}f}", (x[i], y[i]), xytext=(0, 9), textcoords="offset points",
+                ha="center", color=INK,
+            )  # fmt: skip
+        ax.set_xticks(x[::2], [f"Q{q[-1]}\n{q[:4]}" for q in list(values)[::2]])
+        ax.set_ylim(0, max(y) * 1.2)
+        ax.set_title(title)
+    save(fig, "bengaluru_trend.png")
+
+
 def delhi_history(results):
     series = [
         ("boosting", "Gradient boosting, Delhi only", MAGENTA, "D"),
@@ -269,6 +290,7 @@ if __name__ == "__main__":
     scarcity(bengaluru)
     staleness(bengaluru)
     congestion_map(bengaluru, load_wards("data/bengaluru/wards.json"))
+    bengaluru_trend(json.loads(Path("results/bengaluru_trend.json").read_text(encoding="utf-8")))
     delhi = json.loads(Path("results/delhi.json").read_text())
     chronos = json.loads(Path("results/delhi_chronos.json").read_text())
     for days, row in chronos["history"].items():

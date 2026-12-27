@@ -1,4 +1,4 @@
-.PHONY: install data test lint experiments train figures app serve docker track stream
+.PHONY: install data test lint experiments train figures app serve docker track stream spark
 
 install:
 	pip install -e ".[app,dev]"
@@ -46,3 +46,7 @@ track:
 stream:
 	docker compose up --build --detach
 	docker compose logs --follow watch
+
+spark:
+	python scripts/download_data.py --only bengaluru --raw
+	docker compose run --build --rm spark

@@ -1,0 +1,10 @@
+# docker compose run --build --rm spark
+# Python 3.14 is the newest version that Spark 4.3 officially supports.
+FROM python:3.14-slim
+WORKDIR /app
+ENV PYTHONUNBUFFERED=1
+RUN apt-get update && apt-get install --yes --no-install-recommends default-jre-headless procps \
+    && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir "pyspark>=4.3,<5"
+COPY scripts/bengaluru_spark.py ./scripts/
+ENTRYPOINT ["python", "scripts/bengaluru_spark.py"]

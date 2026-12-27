@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/abhishek-k11/Traffic-Flow-Prediction/actions/workflows/tests.yml/badge.svg)](https://github.com/abhishek-k11/Traffic-Flow-Prediction/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
-![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
 
 **Abhishek Kumar** · [Portfolio](https://asterwoin.com/) · [LinkedIn](https://www.linkedin.com/in/abhishek-k11)
 
@@ -17,6 +17,7 @@ Most traffic forecasting research relies on dense road sensors in places like Ca
 | What about wards with no data? | Bengaluru | A simple nearest-trips method beats the neural networks. |
 | How fast does data go stale? | Bengaluru | Year-old data plus a 1% refresh is about as good as re-measuring 20–40%. |
 | Which pairs should be measured first? | Bengaluru | Spread them out. Surveying from a few sites gives clearly worse estimates. |
+| Did traffic get worse from 2016 to 2018? | Bengaluru | No steady rise. By late 2018 the same trips took about 8% less time than two years earlier. |
 | Can the error range be trusted? | Bengaluru | Yes for similar trips. No for wards with no data. |
 
 ## Interactive demo
@@ -143,6 +144,23 @@ Using a Q4 2017 reading unchanged for Q4 2018 gives an error of 2.83 minutes. Re
 
 So for a city with an old survey, re-measuring a small sample can be worth about as much as measuring 20–40% of ward pairs again.
 
+#### Travel times did not rise steadily from 2016 to 2018
+
+![Typical trip time and evening congestion by quarter](results/figures/bengaluru_trend.png)
+
+A Spark job over all 12 raw files (9.8 million rows) follows the same 692,271 trip-hours through every quarter, so new trips joining the data cannot distort the result.
+
+| Same season, two years apart | Change in travel time |
+|---|---|
+| Q1 2016 to Q1 2018 | +2.6% |
+| Q2 | −3.2% |
+| Q3 | −7.9% |
+| Q4 | −7.6% |
+
+- **The evening peak did not ease.** At 6 pm trips took 2.27 times as long as at night in Q4 2016, and 2.23 times in Q4 2018.
+- **So "less congestion" is not the obvious reading.** Between those quarters trips at 2 am sped up by about 10%, as much as those at 6 pm. That could mean better roads or routes, but also a change in how Uber measured or in who was driving. The data cannot tell these apart.
+- **The change differs by area.** Trips starting in the west, such as Basaveshwara Nagar, took about 15% less time at 6 pm. In the east, K R Puram and Basavanapura did not improve.
+
 #### Spread measurements out
 
 Error in minutes on hidden ward pairs, by how the measured pairs were chosen (ward graph network, 5 runs):
@@ -216,7 +234,7 @@ python scripts/evaluate.py
 python scripts/make_figures.py
 ```
 
-`make` has shortcuts for these: `make data`, `make experiments`, `make train`, `make figures`, `make test`, `make lint`. To check code style before each commit, run `pip install pre-commit && pre-commit install`.
+`make` has shortcuts for these: `make data`, `make experiments`, `make train`, `make figures`, `make test`, `make lint`. Needs Python 3.12 or newer. To check code style before each commit, run `pip install pre-commit && pre-commit install`.
 
 Trained PEMS08 models are in `checkpoints/`, so `evaluate.py` also works without training.
 
@@ -266,6 +284,15 @@ This replays August 2024, it is not live data. One replayed hour takes one secon
 - Each road is a message key, so its readings stay in order, and up to three forecasters can share the work: `docker compose up --detach --scale forecast=3`.
 - Repeated and late messages are ignored. A missing hour restarts that road's 24-hour history.
 - A restarted forecaster rebuilds its memory by reading the topic again.
+
+## Large-file processing with Spark
+
+```bash
+python scripts/download_data.py --only bengaluru --raw      # original files, 344 MB
+docker compose run --build --rm spark
+```
+
+The job checks and cleans the 12 quarterly files, saves them as Parquet split by quarter, and writes [results/bengaluru_trend.json](results/bengaluru_trend.json). Its results match a separate NumPy calculation. This data also fits in memory, so Spark is a choice here and not a need. The same job would run on a cluster with more cities or daily data.
 
 ## Experiment tracking
 
@@ -321,7 +348,7 @@ src/trafficflow/
   baselines.py       last value, historical average, linear regression
   training.py        training loop      metrics.py   MAE, RMSE, MAPE
 app.py, api.py       interactive demo, prediction API
-compose.yaml         Kafka, replay, forecaster and scoreboard
+compose.yaml         Kafka stream and Spark job
 scripts/             download, experiments, training, evaluation, figures
 results/             saved metrics and figures
 tests/               unit tests, run on every push

@@ -5,6 +5,7 @@
 !src
 !api.py
 !scripts/stream.py
+!scripts/bengaluru_spark.py
 !checkpoints/api_*.pt
 !checkpoints/stream_delhi.pt
 **/__pycache__
