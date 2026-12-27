@@ -4,6 +4,8 @@
 [![License: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
 
+**[Open the live app](https://indian-traffic-prediction.streamlit.app/)**
+
 **Abhishek Kumar** · [Portfolio](https://asterwoin.com/) · [LinkedIn](https://www.linkedin.com/in/abhishek-k11)
 
 Most traffic forecasting research relies on dense road sensors in places like California. Indian cities rarely have open data like that. This project uses real data from Delhi and Bengaluru to ask how far you can get with much less.
@@ -25,7 +27,7 @@ Most traffic forecasting research relies on dense road sensors in places like Ca
 
 ![Maps of forecast traffic in Delhi and travel times in Bengaluru](results/figures/app_maps.png)
 
-*Left: forecast vehicles per hour on 24,938 road segments in Delhi. Right: travel time at 6 pm from one Bengaluru ward (orange). Darker is more traffic, or longer.* Start it with `streamlit run app.py`.
+*Left: forecast vehicles per hour on 24,938 road segments in Delhi. Right: travel time at 6 pm from one Bengaluru ward (orange). Darker is more traffic, or longer.* [Open it online](https://indian-traffic-prediction.streamlit.app/), or start it on your computer with `streamlit run app.py`.
 
 ## Delhi: forecasting traffic flow from a few days of data
 

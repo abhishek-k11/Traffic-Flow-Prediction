@@ -8,7 +8,7 @@ One step at a time. A step is done when its code is tested and its result is wri
 | 2 | Use Delhi's road connections | PyTorch | **Done** |
 | 3 | Test which differences are statistically real | SciPy | **Done** |
 | 4 | Rain and festivals | Open-Meteo, `holidays` | **Done** |
-| 5 | Interactive map and public app | pydeck, Streamlit Community Cloud | **In progress**: app done, publishing left |
+| 5 | Interactive map and public app | pydeck, Streamlit Community Cloud | **Done** |
 | 6 | Prediction API | FastAPI, Docker | **Done** |
 | 7 | Experiment tracking | MLflow | **Done** |
 | 8 | Live-style data stream: replay Delhi hour by hour | Kafka | **Done** |
@@ -30,11 +30,7 @@ Steps 8–10 show how the project would run at a larger scale. The data fits on 
 
 **Step 4, rain: did not help either.** Adding rainfall raised the error from 17.7% to 18.6% with 10 days of history, even with perfect knowledge of the coming rain. It rained on all 20 days, so this data can show little about dry against wet weather.
 
-**Step 5, interactive maps: built.** To put the app online:
-
-1. Sign in at https://share.streamlit.io with GitHub and choose "Create app".
-2. Pick this repository, branch `main` and file `app.py`, then deploy. `requirements.txt` tells it what to install.
-3. Put the link at the top of the README.
+**Step 5, interactive maps: online.** The app runs at https://indian-traffic-prediction.streamlit.app/ on Streamlit Community Cloud, which updates it after every push to `main`.
 
 **Step 6, prediction API: built.** FastAPI serves both models from two small files, so the container needs no datasets. GitHub builds the Docker image on every push and asks it for a prediction.
 

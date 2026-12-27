@@ -6,7 +6,9 @@ The large CSV files are converted to compact arrays and then discarded.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import tempfile
+import time
 import urllib.request
 from pathlib import Path
 
@@ -54,10 +56,24 @@ DELHI_ROADS_SHA256 = "b55c5819b608305cb131addec291960309ddf99e295730067946b45e03
 DELHI_SHA256 = "91166cedcbd2594d0d304365683b6834b329238d6ccdfc0ef0c6a7286c6fb987"
 
 
+def read_url(url: str, waits: tuple[int, ...] = (2, 5, 15, 30)) -> bytes:
+    """Download, and try again after a pause if the server is busy or the connection drops."""
+    for wait in (*waits, None):
+        try:
+            with urllib.request.urlopen(url, timeout=300) as response:
+                return response.read()
+        except (OSError, http.client.IncompleteRead) as error:
+            code = getattr(error, "code", None)  # a missing page will not appear by waiting
+            if wait is None or (code is not None and code < 500 and code != 429):
+                raise
+            print(f"  {error}. Trying again in {wait} seconds.", flush=True)
+            time.sleep(wait)
+    raise AssertionError("unreachable")
+
+
 def fetch(url: str, sha256: str) -> bytes:
     print(f"downloading {url.rsplit('/', 1)[1]} ...", flush=True)
-    with urllib.request.urlopen(url, timeout=300) as response:
-        content = response.read()
+    content = read_url(url)
     if hashlib.sha256(content).hexdigest() != sha256:
         raise RuntimeError(f"checksum mismatch for {url}")
     return content
@@ -130,8 +146,7 @@ def download_rain(data_dir: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     print("downloading Delhi rain from Open-Meteo ...", flush=True)
     partial = path.with_suffix(".part")
-    with urllib.request.urlopen(RAIN_URL, timeout=120) as response:
-        partial.write_bytes(response.read())
+    partial.write_bytes(read_url(RAIN_URL))
     parse_rain(partial)
     partial.replace(path)
 
