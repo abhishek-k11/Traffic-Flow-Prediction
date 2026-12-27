@@ -27,6 +27,7 @@ from trafficflow.bengaluru import (
 from trafficflow.sparse_models import SPARSE_MODELS, ConformalRange, WardGraphNetwork
 
 TARGET = "2018-4"
+DISTANCE_BANDS = ((0, 2), (2, 4), (4, 8), (8, 15), (15, 40))
 OBSERVED = (0.01, 0.02, 0.05, 0.10, 0.20, 0.40, 0.80)
 
 
@@ -173,10 +174,16 @@ def uncertainty(minutes, wards, seeds, level=0.9):
         true = minutes[test[:, 0], test[:, 1]]
         ok = np.isfinite(true)
         inside = (true >= low) & (true <= high)
-        return {
+        km = np.linalg.norm(wards.xy[test[:, 0]] - wards.xy[test[:, 1]], axis=1)
+        out = {
             "coverage": float(inside[ok].mean() * 100),
             "width_minutes": float((high - low)[ok].mean()),
         }
+        groups = {f"coverage_{a}_to_{b}_km": (km >= a) & (km < b) for a, b in DISTANCE_BANDS}
+        groups["coverage_touching_wards"] = wards.adjacency[test[:, 0], test[:, 1]] > 0
+        for name, chosen in groups.items():
+            out[name] = float(inside[chosen][ok[chosen]].mean() * 100)
+        return out
 
     for share in (0.05, 0.10, 0.20, 0.80):
         results[f"random_{share}"] = summarise(

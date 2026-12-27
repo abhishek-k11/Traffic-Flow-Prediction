@@ -116,3 +116,19 @@ def test_ranges_contain_about_the_promised_share(city):
     low, high = model.predict_range(test)
     true = minutes[test[:, 0], test[:, 1]]
     assert 0.87 < ((true >= low) & (true <= high)).mean() < 0.93
+
+
+def test_ranges_hold_for_short_trips_too(city):
+    wards, minutes = city
+    rng = np.random.default_rng(3)
+    gap = np.linalg.norm(wards.xy[:, None] - wards.xy[None], axis=-1)
+    noise = rng.normal(0, 0.3 / np.maximum(gap, 1), gap.shape)  # short trips are erratic
+    minutes = minutes * np.exp(noise)[..., None].astype(np.float32)
+    train, test = split_by_pair(usable_pairs(minutes), 0.4, np.random.default_rng(0))
+    model = ConformalRange(GradientBoosting(wards), level=0.9).fit(train, minutes)
+    test = both_directions(test[gap[test[:, 0], test[:, 1]] < 3])
+    low, high = model.predict_range(test)
+    true = minutes[test[:, 0], test[:, 1]]
+    assert (
+        (true >= low) & (true <= high)
+    ).mean() > 0.7  # one margin for all distances gives about 0.47

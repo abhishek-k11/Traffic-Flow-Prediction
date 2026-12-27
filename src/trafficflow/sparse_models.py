@@ -202,10 +202,24 @@ class WardGraphNetwork(WardNetwork):
 class ConformalRange:
     """Adds a range to any estimator, using split conformal prediction.
 
-    A fifth of the observed pairs is kept out of training. The size of the errors on them
-    sets the range for each hour. It should contain the true value for about ``level`` of
-    new pairs, provided those resemble the observed ones.
+    A fifth of the observed pairs is kept out of training, and the errors on them set the
+    range. Relative errors are much larger on short trips, so the range first gets a typical
+    size from the distance and from whether the wards touch, then a factor per hour. Without
+    that step the ranges are right on average but far too narrow for short trips.
+
+    The range should contain the true value for about ``level`` of new pairs, provided those
+    resemble the observed ones.
     """
+
+    def _typical_error(self, pairs):
+        return np.exp(self._error_inputs(pairs) @ self.error_coefs)[:, None]
+
+    def _error_inputs(self, pairs):
+        wards = self.model.wards
+        distance = np.linalg.norm(wards.xy[pairs[:, 0]] - wards.xy[pairs[:, 1]], axis=1)
+        x = np.log(np.clip(distance, *self.distance_limits))
+        touching = wards.adjacency[pairs[:, 0], pairs[:, 1]] > 0
+        return np.column_stack([np.ones(len(x)), x, x**2, touching])
 
     def __init__(self, model, level: float = 0.9, seed: int = 0):
         self.model, self.level, self.seed = model, level, seed
@@ -217,6 +231,16 @@ class ConformalRange:
         calibration = both_directions(pairs[order[:held_out]])
         self.model.fit(both_directions(pairs[order[held_out:]]), minutes)
         error = np.abs(_lookup(minutes, calibration) - np.log(self.model.predict(calibration)))
+        xy = self.model.wards.xy
+        distance = np.linalg.norm(xy[calibration[:, 0]] - xy[calibration[:, 1]], axis=1)
+        self.distance_limits = (float(distance.min()), float(distance.max()))
+        rows, _ = np.nonzero(np.isfinite(error))
+        self.error_coefs = np.linalg.lstsq(
+            self._error_inputs(calibration)[rows],
+            np.log(error[np.isfinite(error)] + 0.005),  # 0.5%, so tiny errors do not dominate
+            rcond=None,
+        )[0]
+        error = error / self._typical_error(calibration)
         self.margin = np.empty(24)
         for hour in range(24):
             e = np.sort(error[np.isfinite(error[:, hour]), hour])
@@ -229,8 +253,8 @@ class ConformalRange:
 
     def predict_range(self, pairs):
         """Lower and upper bound in minutes, each (pairs, 24)."""
-        estimate = self.model.predict(pairs)
-        return estimate * np.exp(-self.margin), estimate * np.exp(self.margin)
+        estimate, margin = self.model.predict(pairs), self._typical_error(pairs) * self.margin
+        return estimate * np.exp(-margin), estimate * np.exp(margin)
 
 
 SPARSE_MODELS = {

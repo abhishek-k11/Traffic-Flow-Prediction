@@ -1,4 +1,4 @@
-.PHONY: install data test lint experiments train figures app
+.PHONY: install data test lint experiments train figures app serve docker
 
 install:
 	pip install -e ".[app,dev]"
@@ -31,3 +31,10 @@ figures:
 
 app:
 	streamlit run app.py
+
+serve:
+	uvicorn api:app
+
+docker:
+	docker build -t traffic-api .
+	docker run --rm -p 8000:8000 traffic-api

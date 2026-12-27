@@ -157,16 +157,18 @@ Measuring only at a few sites is worse at every budget. Careful even spreading i
 
 #### Error ranges work, except where there is no data
 
-Each estimate can come with a 90% range from split conformal prediction.
+Each estimate can come with a 90% range from split conformal prediction. The table shows how often the true value falls inside it.
 
-| Test | True value inside the range | Average width |
-|---|---|---|
-| Hidden pairs, 5% observed | 90.5% | 18.1 min |
-| Hidden pairs, 20% observed | 90.1% | 12.2 min |
-| Hidden pairs, 80% observed | 89.8% | 8.8 min |
-| **Wards with no data** | **76.7%** | 8.9 min |
+| Test | All trips | Under 2 km | 2–4 km | Touching wards | Average width |
+|---|---|---|---|---|---|
+| Hidden pairs, 5% observed | 89.9% | 94.2% | 89.7% | 88.1% | 14.5 min |
+| Hidden pairs, 20% observed | 90.2% | 92.2% | 86.2% | 89.6% | 9.9 min |
+| Hidden pairs, 80% observed | 89.8% | 88.9% | 85.3% | 83.6% | 7.5 min |
+| **Wards with no data** | **73.9%** | 81.7% | 66.6% | 77.6% | 7.6 min |
 
-For wards without data, a range that claims 90% is right only 77% of the time. The method assumes new trips resemble measured ones, and there they do not.
+- **An average can hide a failure.** The first version used one margin for all trips. It also scored 90% overall, but only about 45% for trips under 2 km, because relative errors are far larger on short trips. The range now depends on distance and on whether the wards touch, which also made it about 15–20% narrower.
+- **For wards without data, a range that claims 90% is right only 74% of the time.** The method assumes new trips resemble measured ones, and there they do not.
+- **One trip in ten still falls outside.** Hudi to Devasandra at 6 pm, the example in the demo, is one: with 80% of pairs observed the estimate is about 14 minutes, while 26 were measured.
 
 ## Check on a standard benchmark: PEMS08
 
@@ -218,6 +220,29 @@ python scripts/make_figures.py
 
 Trained PEMS08 models are in `checkpoints/`, so `evaluate.py` also works without training.
 
+## Prediction API
+
+```bash
+pip install -e ".[api]"
+uvicorn api:app                      # then open http://localhost:8000/docs
+```
+
+or with Docker, which needs no datasets:
+
+```bash
+docker build -t traffic-api .
+docker run --rm -p 8000:8000 traffic-api
+```
+
+| Request | Returns |
+|---|---|
+| `GET /bengaluru/travel-time?origin=Hudi&destination=Devasandra&hour=18` | Travel time in minutes, with a 90% range |
+| `GET /bengaluru/wards` | The 198 ward names |
+| `POST /delhi/forecast` | Vehicle counts on one road for the next 3 hours, from its last 24 hours |
+| `GET /health` | Whether the service is running |
+
+The Delhi endpoint uses the small network trained on California and then Delhi, not Chronos-3. Chronos-3 is more accurate (15.1% against 17.6% error with 10 days of history), but slower and a much larger download. Delhi forecasts are only meaningful for roads like those in the training area. Rebuild both models with `python scripts/train_serving.py`.
+
 ## How it works
 
 **Road network (Delhi).** A small network that corrects a "same hour yesterday" forecast. It sees only a road's last 24 hours divided by that road's average, plus the hour and weekend flags. Because nothing in it refers to a particular road, the same weights run in California and Delhi.
@@ -251,6 +276,7 @@ src/trafficflow/
   events.py          festivals and rain
   download.py        dataset downloads with checksums
   maps.py            shapes and colours for the demo
+  serving.py         saved models for the API
   stats.py           paired significance tests
   bengaluru.py       ward data, borders, leak-free splits, survey designs
   sparse_models.py   distance, nearest trips, boosting, ward networks, ranges
@@ -258,6 +284,7 @@ src/trafficflow/
   models.py          GRU and STGraphNet
   baselines.py       last value, historical average, linear regression
   training.py        training loop      metrics.py   MAE, RMSE, MAPE
+app.py, api.py       interactive demo, prediction API
 scripts/             download, experiments, training, evaluation, figures
 results/             saved metrics and figures
 tests/               unit tests, run on every push

@@ -15,3 +15,16 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t traffic-api .
+      - run: docker run --detach --name api -p 8000:8000 traffic-api
+      - name: Ask the running container for a prediction
+        run: |
+          curl --fail --silent --show-error --retry 20 --retry-delay 2 --retry-all-errors http://localhost:8000/health
+          curl --fail --silent --show-error "http://localhost:8000/bengaluru/travel-time?origin=Hudi&destination=Devasandra&hour=18"
+      - if: always()
+        run: docker logs api

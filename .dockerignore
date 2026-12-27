@@ -1,0 +1,9 @@
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!src
+!api.py
+!checkpoints/api_*.pt
+**/__pycache__
+**/*.egg-info

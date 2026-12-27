@@ -9,8 +9,8 @@ One step at a time. A step is done when its code is tested and its result is wri
 | 3 | Test which differences are statistically real | SciPy | **Done** |
 | 4 | Rain and festivals | Open-Meteo, `holidays` | **Done** |
 | 5 | Interactive map and public demo | pydeck, Streamlit Community Cloud | **In progress**: app done, publishing left |
-| 6 | Prediction API | FastAPI, Docker | Next |
-| 7 | Experiment tracking | MLflow | Planned |
+| 6 | Prediction API | FastAPI, Docker | **Done** |
+| 7 | Experiment tracking | MLflow | Next |
 | 8 | Live-style data stream: replay Delhi hour by hour | Kafka | Planned |
 | 9 | Process the raw Bengaluru files in parallel | Spark | Planned |
 | 10 | Run the API with several copies | Kubernetes | Planned |
@@ -31,7 +31,10 @@ Steps 8–10 are for learning and demonstration. The data fits on a laptop, so t
 
 **Step 5, interactive maps: built.** To publish the demo:
 
-1. Push the project to GitHub.
-2. Sign in at https://share.streamlit.io with GitHub and choose "Create app".
-3. Pick this repository, branch `main` and file `app.py`, then deploy. `requirements.txt` tells it what to install.
-4. Put the link at the top of the README.
+1. Sign in at https://share.streamlit.io with GitHub and choose "Create app".
+2. Pick this repository, branch `main` and file `app.py`, then deploy. `requirements.txt` tells it what to install.
+3. Put the link at the top of the README.
+
+**Step 6, prediction API: built.** FastAPI serves both models from two small files, so the container needs no datasets. GitHub builds the Docker image on every push and asks it for a prediction.
+
+Checking the API's answers by hand exposed a flaw in the 90% ranges: they were far too narrow for short trips. That is fixed, and the ranges are now tested by distance.
