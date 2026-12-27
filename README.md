@@ -26,7 +26,7 @@ Most traffic forecasting research relies on dense road sensors in places like Ca
 
 ## Watch the video
 
-[![Watch the 95 second video: who is stuck the most at 6 pm?](assets/video-thumbnail.jpg)](assets/project-video.mp4)
+https://github.com/user-attachments/assets/37444b4e-0844-421f-ab47-69471da7eba2
 
 *95 seconds: five Indian cities compared hour by hour, Bengaluru ward by ward, Delhi road by road, and what the study found.*
 
