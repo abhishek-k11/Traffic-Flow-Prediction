@@ -8,7 +8,7 @@
 
 <a href="https://asterwoin.com/"><img src="assets/badge.svg" alt="Abhishek Kumar, asterwoin.com" height="52"></a>
 
-Most traffic forecasting research relies on dense road sensors in places like California. Indian cities rarely have open data like that. This project uses real data from Delhi and Bengaluru to ask how far you can get with much less.
+Most traffic forecasting research relies on dense road sensors in places like California. Indian cities rarely have open data like that. This project uses real data from Delhi, Bengaluru and three more large cities to ask how far you can get with much less.
 
 | Question | City | Answer |
 |---|---|---|
@@ -21,7 +21,14 @@ Most traffic forecasting research relies on dense road sensors in places like Ca
 | How fast does data go stale? | Bengaluru | Year-old data plus a 1% refresh is about as good as re-measuring 20–40%. |
 | Which pairs should be measured first? | Bengaluru | Spread them out. Surveying from a few sites gives clearly worse estimates. |
 | Did traffic get worse from 2016 to 2018? | Bengaluru | No steady rise. By late 2018 the same trips took about 8% less time than two years earlier. |
+| Does spreading measurements out help elsewhere? | Mumbai, Delhi, Bengaluru, Hyderabad, Kolkata | Yes. For estimating trip times it won in all five cities, in every random draw. |
 | Can the error range be trusted? | Bengaluru | Yes for similar trips. No for wards with no data. |
+
+## Watch the video
+
+[![Watch the 95 second video: who is stuck the most at 6 pm?](assets/video-thumbnail.jpg)](assets/project-video.mp4)
+
+*95 seconds: five Indian cities compared hour by hour, Bengaluru ward by ward, Delhi road by road, and what the study found.*
 
 ## Interactive maps
 
@@ -203,6 +210,24 @@ Error in minutes on hidden ward pairs, by how the measured pairs were chosen (wa
 | All trips touching a few wards | 4.51 ± 0.08 | 3.97 ± 0.13 | 3.31 ± 0.10 | 2.77 ± 0.05 |
 
 Measuring only at a few sites is worse at every budget. Careful even spreading is no better than random for the network; it helps the nearest-trips method slightly (2–3%).
+
+#### Spreading out also wins in Mumbai, Delhi, Hyderabad and Kolkata
+
+Uber travel times for five cities, weekdays of July to September 2019. A city measures all trips that touch 10 areas. The 10 areas either sit side by side or are spread over the city, with the same number of trips in both cases. The models are scored on trips between areas they never saw (gradient boosting, mean of 12 random draws, error as a share of total trip time).
+
+| City | Areas | Trip time at 6 pm against 2–4 am | Estimate: side by side | Estimate: spread out | Forecast: side by side | Forecast: spread out |
+|---|---|---|---|---|---|---|
+| Mumbai | 695 | 2.08 | 22.4% | 14.9% | 9.7% | 8.7% |
+| Delhi | 290 | 1.95 | 18.0% | 15.0% | 8.2% | 7.8% |
+| Bengaluru | 198 | 2.28 | 15.7% | 12.4% | 7.3% | 6.9% |
+| Hyderabad | 145 | 1.84 | 14.9% | 13.8% | 7.2% | 7.0% |
+| Kolkata | 141 | 2.10 | 13.3% | 11.3% | 8.2% | 7.7% |
+
+- **Estimate** fills in the times of unmeasured trips. Spreading out won in all 12 draws in every city (corrected p = 0.015 each).
+- **Forecast** predicts the next 3 hours from a trip's own last 6 hours, like the Delhi road study. Spreading out had the lower error in all five cities, but the gain is small: 0.2 to 0.9 points. It is significant in Mumbai, Delhi and Bengaluru, not in Hyderabad (p = 0.54) or Kolkata (p = 0.10).
+- With only 5 spread-out areas against 10 side by side, results are mixed: clearly better in Mumbai and Kolkata, no difference in Hyderabad.
+
+Run it with `python scripts/download_data.py --only india` (1 GB) and `python scripts/india_cities.py`. Results are in [results/india_cities.json](results/india_cities.json).
 
 #### Error ranges work, except where there is no data
 
@@ -392,6 +417,7 @@ src/trafficflow/
   streaming.py       forecasting from a message stream
   stats.py           paired significance tests
   bengaluru.py       ward data, borders, leak-free splits, survey designs
+  cities.py          five Indian cities, Uber travel times
   sparse_models.py   distance, nearest trips, boosting, ward networks, ranges
   data.py            PEMS08 loading and windowing
   models.py          GRU and STGraphNet
@@ -416,7 +442,7 @@ tests/               unit tests, run on every push
 - Bengaluru values are **travel times, not vehicle counts**, averaged over a quarter for each hour of the day. They describe typical conditions, not a particular day, rain or an accident.
 - They come from Uber trips, and pairs with few trips were withheld for privacy. Test pairs are therefore ones people do travel by Uber. Errors on rarely travelled pairs may be higher.
 - Pairs are hidden at random. A real survey would probably leave whole areas uncovered, which is closer to the test on wards with no data.
-- Data ends in 2018, before later road and metro changes.
+- Data ends in 2019 or earlier, before later road and metro changes.
 
 ## Roadmap
 
@@ -425,6 +451,7 @@ Planned steps and their status are in [ROADMAP.md](ROADMAP.md).
 ## Data and references
 
 - **Uber Movement, Bengaluru**, (c) Uber Technologies. Uber released Movement data under a Creative Commons Attribution, Non-Commercial licence. Downloaded from [this mirror](https://github.com/syedmisbah/Uber-movement-bangalore-dataset).
+- **[Uber Movement, five Indian cities](https://doi.org/10.5281/zenodo.10479336)**, archived by Akbar, Couture, Duranton and Storeygard for *Mobility and Congestion in Urban India*, American Economic Review 2023. CC BY-NC 4.0, so not for commercial use.
 - **[New Delhi Traffic Probe & Analytics 2024](https://www.kaggle.com/datasets/rawsi18/new-delhi-traffic-probe-and-analytics-2024)** by Ryan Madhuwala and Parv Mittal, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [datasets/delhi_wide.npz](datasets/delhi_wide.npz) is a compact copy: the counts are unchanged, each road is reduced to its two end points, and other fields are left out. `scripts/prepare_delhi_wide.py` rebuilds it from the original. The 988 central segments come from [this repository](https://github.com/mehulCU/ml-pso-traffic-route-optimization).
 - **Chronos-3**, forecasting model by Amazon, Apache 2.0 licence, from [amazon-science/chronos-forecasting](https://github.com/amazon-science/chronos-forecasting)
 - **Rain** in Delhi from the [Open-Meteo](https://open-meteo.com/) historical weather API

@@ -16,6 +16,7 @@ One step at a time. A step is done when its code is tested and its result is wri
 | 10 | Run the API with several copies | Kubernetes | **Done** |
 | 11 | Extend Delhi from 988 to 24,938 road segments | PyTorch, scikit-learn | **Done** |
 | 12 | Measure how far training roads must be spread | PyTorch, scikit-learn | **Done** |
+| 13 | Repeat the spreading test in five Indian cities | scikit-learn | **Done** |
 
 Steps 8–10 show how the project would run at a larger scale. The data fits on a laptop, so the basic install does not require them.
 
@@ -48,5 +49,7 @@ Checking the API's answers by hand exposed a flaw in the 90% ranges: they were f
 **Step 11, wider Delhi: confirmed the main result, corrected one, and added a new one.** Chronos-3 also wins on the larger area (13.1% error with 10 days of data). The gain from California pre-training, significant in central Delhi, is not significant there. New: 100 training roads spread over the area work better than 988 from one district. The API model is now trained on all roads for that reason.
 
 **Step 12, how much spreading: about 30 places are enough.** With 990 training roads, error falls from 17.8% for one place to 16.3% for 30. The penalty for one place grows with distance from it.
+
+**Step 13, five Indian cities: spreading out wins again.** With Uber travel times in Mumbai, Delhi, Bengaluru, Hyderabad and Kolkata, 10 spread-out survey areas gave lower errors than 10 adjacent ones when estimating unmeasured trips, in every city and every random draw. For forecasting the next hours the gain is small, and not significant in Hyderabad and Kolkata.
 
 **Versions.** Everything runs on current releases: Python 3.15 (Spark on 3.14, the newest it supports), Kafka 4.4 and the latest libraries. GitHub tests both Python 3.12 and 3.15.

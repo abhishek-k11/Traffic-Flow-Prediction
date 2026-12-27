@@ -47,6 +47,9 @@ QUARTER_SHA256 = {
     "2018-4": "73fb88e6b0eef8a3888738a75d5af3c2a4ced0a549885860b4b2c7aa23f7d176",
 }
 
+INDIA_URL = "https://zenodo.org/api/records/10479336/files/uber.zip/content"
+INDIA_SHA256 = "97701bfc02db0f3fd6526e694f42baa78de3a5eebfd477a40a17af44b7622818"
+
 DELHI_BASE = (
     "https://raw.githubusercontent.com/mehulCU/ml-pso-traffic-route-optimization/"
     "0e75accf9df267ae59b5c9c0936e66e150bb8b79/ml/"
@@ -113,6 +116,23 @@ def download_raw_bengaluru(data_dir: Path, quarters: list[str] | None = None) ->
             path.write_bytes(fetch(UBER_BASE + path.name, sha256))
 
 
+def download_india(data_dir: Path) -> None:
+    """Uber travel times in five cities, kept as one 1 GB archive that is read in place."""
+    path = data_dir / "india" / "uber.zip"
+    if path.exists():
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    print("downloading five Indian cities from Zenodo (1 GB) ...", flush=True)
+    partial, digest = path.with_suffix(".part"), hashlib.sha256()
+    with urllib.request.urlopen(INDIA_URL, timeout=300) as response, open(partial, "wb") as f:
+        while block := response.read(1 << 20):
+            digest.update(block)
+            f.write(block)
+    if digest.hexdigest() != INDIA_SHA256:
+        raise RuntimeError(f"checksum mismatch for {INDIA_URL}")
+    partial.replace(path)
+
+
 def download_delhi(data_dir: Path) -> None:
     folder = data_dir / "delhi"
     folder.mkdir(parents=True, exist_ok=True)
@@ -157,3 +177,4 @@ SOURCES = {
     "delhi": download_delhi,
     "rain": download_rain,
 }
+LARGE_SOURCES = {"india": download_india}  # only on request

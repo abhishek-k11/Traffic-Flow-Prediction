@@ -268,6 +268,8 @@ def findings_page():
   well as the custom models do with 10.
 - **A few roads are enough for training, if they are spread out.** 100 roads across Delhi work
   better than 988 roads from one area.
+- **Spreading out also wins in five cities.** In Mumbai, Delhi, Bengaluru, Hyderabad and Kolkata,
+  trip times are estimated better from 10 areas across the city than from 10 side by side.
 - **Measuring 10% of Bengaluru's ward pairs is enough** to estimate the rest to within 2.5 minutes
   on average.
 - **Old data keeps its value.** Year-old travel times plus a 1% refresh are about as good as
