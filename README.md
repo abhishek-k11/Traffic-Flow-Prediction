@@ -96,7 +96,7 @@ Models were trained on 10 days from a limited set of roads, then tested on 7,099
 
 - **100 roads spread over the area get within 0.6 points of using all 17,477.** From about 1,000 roads there is nothing more to gain.
 - **The same number of roads from one compact area is clearly worse**: by 1.3 points on average, on all 10 days (corrected p = 0.012). Even 100 spread-out roads beat 988 from one area.
-- **More places help steadily.** With the number of roads fixed at 990, taking them from 1, 3, 10, 30 or 100 places gives errors of 17.8%, 17.1%, 16.7%, 16.3% and 16.3%. About 30 places are enough.
+- **More places help steadily.** Taking about 990 roads from 1, 3, 10, 30 or 100 places (900 roads for 100 places) gives errors of 17.8%, 17.1%, 16.7%, 16.3% and 16.3%. About 30 places are enough.
 - **The penalty grows with distance.** Compared with roads from 100 places, training in one place costs 0.2 points within 500 metres of it and 1.8 points beyond 8 km.
 - **For a city with little data**, this suggests collecting training data from a few roads across the city, not from many roads in one district. The Bengaluru survey test below points the same way.
 - The unseen roads still need their own recent counts as input. What carries over is the trained model, not the measurements.
@@ -282,7 +282,7 @@ python scripts/delhi_graph.py                    # road connections, about 30 mi
 pip install -e ".[foundation]" && python scripts/delhi_chronos.py     # about 2 hours on a laptop CPU
 python scripts/delhi_wide.py                     # all 24,938 roads, about 2 hours
 python scripts/delhi_chronos.py --area wide      # 1,000 random roads, about 2 hours
-python scripts/delhi_spread.py                   # 990 roads from 1 to 100 places, about 1 hour
+python scripts/delhi_spread.py                   # about 990 roads, 1 to 100 places, about 1 hour
 python scripts/delhi_events.py                   # festivals and rain
 python scripts/delhi_significance.py
 python scripts/bengaluru_experiments.py

@@ -1,9 +1,9 @@
 """How far must training roads be spread? Writes results/delhi_spread.json.
 
 ``delhi_wide.py`` compared roads spread over the city with roads from one compact area. Here
-the number of training roads is fixed at 990 and only the number of places changes: 1, 3, 10,
-30 or 100 compact groups at random positions. The error on each unseen road is also recorded
-with its distance to the nearest training road.
+the number of training roads is about 990 and only the number of places changes: 1, 3, 10,
+30 or 100 equal compact groups at random positions (900 roads for 100 groups).
+The error on each unseen road is also recorded with its distance to the nearest training road.
 
 Same test roads, 10 test days and 10 days of history as in ``delhi_wide.py``. Progress is
 saved after every day in data/delhi/spread.
