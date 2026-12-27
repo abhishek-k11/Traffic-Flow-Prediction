@@ -9,9 +9,11 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib import font_manager
 from matplotlib.collections import PatchCollection
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Polygon
+from PIL import Image, ImageDraw, ImageFont
 
 from trafficflow.baselines import targets
 from trafficflow.bengaluru import load_wards
@@ -49,10 +51,27 @@ plt.rcParams.update(
 )
 
 
+def credit(path):
+    """Add a strip under the figure with the author's logo and name."""
+    figure, logo = Image.open(path).convert("RGB"), Image.open("assets/asterwoin.png")
+    font = ImageFont.truetype(font_manager.findfont("DejaVu Sans"), 16)
+    text, height = "Abhishek Kumar · asterwoin.com", 34
+    out = Image.new("RGB", (figure.width, figure.height + height), "white")
+    out.paste(figure, (0, 0))
+    draw = ImageDraw.Draw(out)
+    left = out.width - round(draw.textlength(text, font=font)) - 14
+    middle = figure.height + height // 2 - 4
+    draw.text((left, middle), text, font=font, fill=MUTED, anchor="lm")
+    logo = logo.resize((24, 24), Image.Resampling.LANCZOS)
+    out.paste(logo, (left - 29, middle - 12), logo)
+    out.save(path)
+
+
 def save(fig, name):
     OUT.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUT / name, bbox_inches="tight", facecolor="white")
     plt.close(fig)
+    credit(OUT / name)
 
 
 def scarcity(results):

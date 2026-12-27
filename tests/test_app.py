@@ -21,6 +21,7 @@ def map_centre(app):
 def test_every_page_opens():
     app = testing.AppTest.from_file(str(ROOT / "app.py"), default_timeout=300).run()
     assert not app.exception and len(app.metric) == 3
+    assert "https://asterwoin.com/" in app.get("html")[0].proto.body  # author's logo
     assert map_centre(app) == pytest.approx((28.565, 77.215), abs=0.01)  # latitude, longitude
     whole = app.metric[1].value
     app.segmented_control[1].set_value("South").run()

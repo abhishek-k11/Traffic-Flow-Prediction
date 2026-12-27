@@ -1,5 +1,6 @@
 """Interactive maps: streamlit run app.py"""
 
+import base64
 from datetime import timedelta
 from pathlib import Path
 
@@ -257,6 +258,30 @@ def findings_page():
     st.markdown(f"Methods, limitations and code: [GitHub]({REPO}). By **Abhishek Kumar**.")
 
 
+def watermark():
+    """Author's logo in the corner of every page. It opens asterwoin.com in a new tab."""
+    logo = base64.b64encode((ROOT / "assets" / "asterwoin.svg").read_bytes()).decode()
+    st.html(
+        f"""
+        <style>
+        .author {{position:fixed; left:16px; bottom:16px; z-index:1000; display:flex;
+            align-items:center; gap:8px; padding:6px 12px 6px 8px; border-radius:10px;
+            background:rgba(255,255,255,.92); border:1px solid #d9d2f7; font-size:.8rem;
+            font-weight:600; color:#1d1640 !important; text-decoration:none !important}}
+        @media (max-width: 640px) {{ /* on phones only the logo, to keep the controls free */
+            .author {{left:auto; right:8px; bottom:8px; padding:6px}}
+            .author span {{display:none}}
+        }}
+        </style>
+        <a class="author" href="https://asterwoin.com/" target="_blank" rel="noopener"
+           title="Abhishek Kumar, asterwoin.com" aria-label="Abhishek Kumar, asterwoin.com">
+        <img src="data:image/svg+xml;base64,{logo}" width="22" height="22" alt="">
+        <span>Abhishek Kumar</span></a>
+        """
+    )
+
+
+watermark()
 st.title("Traffic prediction for Indian cities")
 pages = {
     "Delhi traffic": delhi_page,

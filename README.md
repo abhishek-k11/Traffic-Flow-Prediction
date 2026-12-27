@@ -6,7 +6,7 @@
 
 **[Open the live app](https://indian-traffic-prediction.streamlit.app/)**
 
-**Abhishek Kumar** · [Portfolio](https://asterwoin.com/) · [LinkedIn](https://www.linkedin.com/in/abhishek-k11)
+<a href="https://asterwoin.com/"><img src="assets/badge.svg" alt="Abhishek Kumar, asterwoin.com" height="52"></a>
 
 Most traffic forecasting research relies on dense road sensors in places like California. Indian cities rarely have open data like that. This project uses real data from Delhi and Bengaluru to ask how far you can get with much less.
 
@@ -398,6 +398,7 @@ app.py, api.py       interactive maps, prediction API
 compose.yaml         Kafka stream and Spark job
 k8s/                 Kubernetes set-up for the API
 scripts/             download, experiments, training, evaluation, figures
+assets/              logo used in the app and figures
 datasets/            compact Delhi counts (CC BY 4.0)
 results/             saved metrics and figures
 tests/               unit tests, run on every push
@@ -417,12 +418,6 @@ tests/               unit tests, run on every push
 ## Roadmap
 
 Planned steps and their status are in [ROADMAP.md](ROADMAP.md).
-
-## Ideas for further work
-
-- Test transfer between Indian cities, and from source cities more like them than California
-- Repeat Delhi over several months, with rainfall and festivals as inputs
-- Error ranges that stay valid for wards without data
 
 ## Data and references
 
