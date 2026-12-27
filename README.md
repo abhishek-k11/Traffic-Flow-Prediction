@@ -20,9 +20,9 @@ Most traffic forecasting research relies on dense road sensors in places like Ca
 | Did traffic get worse from 2016 to 2018? | Bengaluru | No steady rise. By late 2018 the same trips took about 8% less time than two years earlier. |
 | Can the error range be trusted? | Bengaluru | Yes for similar trips. No for wards with no data. |
 
-## Interactive demo
+## Interactive maps
 
-![Maps of forecast traffic in Delhi and travel times in Bengaluru](results/figures/demo_maps.png)
+![Maps of forecast traffic in Delhi and travel times in Bengaluru](results/figures/app_maps.png)
 
 *Left: forecast vehicles per hour in central Delhi. Right: travel time at 6 pm from one Bengaluru ward (orange). Darker is more traffic, or longer.* Start it with `streamlit run app.py`.
 
@@ -186,7 +186,7 @@ Each estimate can come with a 90% range from split conformal prediction. The tab
 
 - **An average can hide a failure.** The first version used one margin for all trips. It also scored 90% overall, but only about 45% for trips under 2 km, because relative errors are far larger on short trips. The range now depends on distance and on whether the wards touch, which also made it about 15–20% narrower.
 - **For wards without data, a range that claims 90% is right only 74% of the time.** The method assumes new trips resemble measured ones, and there they do not.
-- **One trip in ten still falls outside.** Hudi to Devasandra at 6 pm, the example in the demo, is one: with 80% of pairs observed the estimate is about 14 minutes, while 26 were measured.
+- **One trip in ten still falls outside.** Hudi to Devasandra at 6 pm, the example shown first in the app, is one: with 80% of pairs observed the estimate is about 14 minutes, while 26 were measured.
 
 ## Check on a standard benchmark: PEMS08
 
@@ -275,7 +275,7 @@ kubectl delete -f k8s/api.yaml                   # remove everything
 
 Three copies of the API share the requests. A copy that stops answering is restarted, a deleted copy is replaced, and an update starts new copies before stopping old ones. Each runs without root rights and with a read-only file system.
 
-GitHub checks this on every push: it deletes one copy, then restarts all of them, while requests keep coming. At most 2 requests may fail. A demo of this size does not need Kubernetes, it is here to show how the API would be run at scale.
+GitHub checks this on every push: it deletes one copy, then restarts all of them, while requests keep coming. At most 2 requests may fail. The API is small enough to run without Kubernetes. This is how it would run at scale.
 
 ## Live-style streaming with Kafka
 
@@ -352,7 +352,7 @@ src/trafficflow/
   delhi.py           Delhi counts, road links, transferable networks, baselines
   events.py          festivals and rain
   download.py        dataset downloads with checksums
-  maps.py            shapes and colours for the demo
+  maps.py            shapes and colours for the app
   serving.py         saved models for the API
   tracking.py        optional MLflow records
   streaming.py       forecasting from a message stream
@@ -363,7 +363,7 @@ src/trafficflow/
   models.py          GRU and STGraphNet
   baselines.py       last value, historical average, linear regression
   training.py        training loop      metrics.py   MAE, RMSE, MAPE
-app.py, api.py       interactive demo, prediction API
+app.py, api.py       interactive maps, prediction API
 compose.yaml         Kafka stream and Spark job
 k8s/                 Kubernetes set-up for the API
 scripts/             download, experiments, training, evaluation, figures
@@ -395,7 +395,7 @@ Planned steps and their status are in [ROADMAP.md](ROADMAP.md).
 ## Data and references
 
 - **Uber Movement, Bengaluru**, (c) Uber Technologies. Uber released Movement data under a Creative Commons Attribution, Non-Commercial licence. Downloaded from [this mirror](https://github.com/syedmisbah/Uber-movement-bangalore-dataset).
-- **New Delhi Traffic Probe Count & Analytics Dataset (2024)** by Ryan Madhuwala. The central Delhi subset comes from [this repository](https://github.com/mehulCU/ml-pso-traffic-route-optimization), which states no licence. Ask the author before using the data commercially or sharing copies.
+- **[New Delhi Traffic Probe & Analytics 2024](https://www.kaggle.com/datasets/rawsi18/new-delhi-traffic-probe-and-analytics-2024)** by Ryan Madhuwala and Parv Mittal, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This project uses the 988 central Delhi segments prepared in [this repository](https://github.com/mehulCU/ml-pso-traffic-route-optimization), and derives forecasts from them.
 - **Chronos-3**, forecasting model by Amazon, Apache 2.0 licence, from [amazon-science/chronos-forecasting](https://github.com/amazon-science/chronos-forecasting)
 - **Rain** in Delhi from the [Open-Meteo](https://open-meteo.com/) historical weather API
 - **PEMS08**, from Caltrans PeMS, downloaded from the [ASTGNN repository](https://github.com/guoshnBJTU/ASTGNN).

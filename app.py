@@ -1,4 +1,4 @@
-"""Interactive demo: streamlit run app.py"""
+"""Interactive maps: streamlit run app.py"""
 
 from datetime import timedelta
 from pathlib import Path
@@ -32,7 +32,7 @@ st.set_page_config(page_title="Traffic prediction for Indian cities", layout="wi
 def delhi():
     download_delhi(DATA)
     names, lines = load_roads(DATA)
-    with np.load(ROOT / "results" / "delhi_demo_forecast.npz") as archive:
+    with np.load(ROOT / "results" / "delhi_map_forecast.npz") as archive:
         forecast, first = archive["forecast"].astype(float), int(archive["first_day"])
     counts = load_delhi(DATA).counts
     days, hours, _ = forecast.shape
@@ -131,7 +131,8 @@ def delhi_page():
     )
     st.caption(
         "Counts cover vehicles that share GPS data, not all traffic. "
-        "A vehicle is counted once on every segment it uses."
+        "A vehicle is counted once on every segment it uses. Data: New Delhi Traffic Probe & "
+        "Analytics 2024 by Ryan Madhuwala and Parv Mittal, CC BY 4.0."
     )
 
 

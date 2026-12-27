@@ -80,7 +80,7 @@ def main():
     # One-hour-ahead forecasts with the longest history, for the map in app.py.
     one_hour = np.stack([c["chronos"][:, 0] for c in cells]).round().astype(np.uint16)
     np.savez_compressed(
-        args.out.with_name("delhi_demo_forecast.npz"),
+        args.out.with_name("delhi_map_forecast.npz"),
         forecast=one_hour,  # (days, hours 0 to 21, roads)
         first_day=test_days[0],
     )
